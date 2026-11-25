@@ -1,0 +1,6 @@
+pyproject.toml
+ziyrak.egg-info/PKG-INFO
+ziyrak.egg-info/SOURCES.txt
+ziyrak.egg-info/dependency_links.txt
+ziyrak.egg-info/requires.txt
+ziyrak.egg-info/top_level.txt
