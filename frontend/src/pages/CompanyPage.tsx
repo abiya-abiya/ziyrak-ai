@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Desk } from "../components/desk/Desk";
 import { companyGraph } from "../components/desk/graphs";
+import { ArticlePicker } from "../components/desk/panels";
 import { PageHero } from "../components/PageHero";
 import { ErrorNote, Spinner } from "../components/ui";
 import { api } from "../lib/api";
@@ -18,6 +19,10 @@ export function CompanyPage() {
   const qc = useQueryClient();
   const graph = useQuery({ queryKey: ["company", company], queryFn: () => api.company(company) });
   const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [picker, setPicker] = useState<{ findingId: number; sourceId: number; title: string; clause: string } | null>(null);
+  // law cards here are per document ("law-<doc>-<code>"); the picker needs the source id of the code
+  const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources });
+  const sourceByCode = useMemo(() => new Map((sources.data ?? []).map((s) => [s.code, s])), [sources.data]);
   const desk = useMemo(() => (graph.data ? companyGraph(graph.data.company, graph.data.documents) : null), [graph.data]);
   const findings = useMemo(() => graph.data?.documents.flatMap((d) => d.findings) ?? [], [graph.data]);
   const findingOf = (nodeId: string): Finding | undefined => findings.find((f) => `clause-${f.id}` === nodeId);
@@ -92,7 +97,16 @@ export function CompanyPage() {
             if (!m || !f) return;
             run(`clause-${f.id}`, () => api.setLawRefs(f.id, f.law_refs.filter((r) => r.split(":")[0] !== m.code)), "Ip uzildi: modda topilmadan olib taşlandi");
           }}
-          onConnectNodes={() => toast.info("Yangi modda ipini hujjat tahlili sahifasida torting. Bu yerda izoh bilan bağlaş mumkin.")}
+          onConnectNodes={(a, b) => {
+            const clauseId = [a, b].find((x) => x.startsWith("clause-"));
+            const lawId = [a, b].find((x) => x.startsWith("law-"));
+            const f = clauseId ? findingOf(clauseId) : undefined;
+            const src = lawId ? sourceByCode.get(lawId.split("-").slice(2).join("-")) : undefined;
+            // any other pair stays the inspector's own string on the board
+            if (!f || !src) return false;
+            setPicker({ findingId: f.id, sourceId: src.id, title: src.title, clause: f.clause.number ? `${f.clause.number}-band` : "Band" });
+            return true;
+          }}
           onOpenNode={(id) => {
             const doc = graph.data?.documents.find((d) => `doc-${d.id}` === id);
             const f = findingOf(id);
@@ -104,6 +118,22 @@ export function CompanyPage() {
           }}
         />
       )}
+      <ArticlePicker
+        sourceId={picker?.sourceId ?? null}
+        title={picker?.title ?? ""}
+        clauseLabel={picker?.clause ?? ""}
+        onClose={() => setPicker(null)}
+        onPick={(articleId) => {
+          const f = findings.find((x) => x.id === picker?.findingId);
+          setPicker(null);
+          if (!f) return;
+          if (f.law_refs.includes(articleId)) {
+            toast.info("Bu modda allaqaçon bağlangan");
+            return;
+          }
+          run(`clause-${f.id}`, () => api.setLawRefs(f.id, [...f.law_refs, articleId]), "Yangi ip tortildi: modda topilmaga qöşildi");
+        }}
+      />
     </>
   );
 }

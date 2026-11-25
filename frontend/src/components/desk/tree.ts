@@ -5,6 +5,8 @@
 export interface TreeNode {
   id: string;
   children?: TreeNode[];
+  /** the string (edge id) this card was reached by from its parent */
+  via?: string;
 }
 
 export interface Placed {
@@ -96,30 +98,93 @@ export function radialTree(root: TreeNode, radii: number[], start = 0, span = 36
   return out;
 }
 
+export interface TidyOptions {
+  size: SizeOf;
+  /** space between neighbouring subtrees */
+  gapX?: number;
+  /** space between a card and the row of its children */
+  gapY?: number;
+  /** a parent with more leaf children than this lays them out in rows */
+  gridAfter?: number;
+}
+
+/** Top-down tree: the root on top, each parent centred over its children, subtrees side by side
+    without overlap. A crowd of leaves under one parent wraps into rows. Returns card centres. */
+export function tidyTree(root: TreeNode, opts: TidyOptions): Record<string, { x: number; y: number }> {
+  const { size } = opts;
+  const gapX = opts.gapX ?? 40;
+  const gapY = opts.gapY ?? 90;
+  const cols = opts.gridAfter ?? 6;
+  const kidsOf = (n: TreeNode) => n.children ?? [];
+  const isGrid = (n: TreeNode) => kidsOf(n).length > cols && kidsOf(n).every((c) => !kidsOf(c).length);
+  const cell = (n: TreeNode) => ({
+    w: Math.max(...kidsOf(n).map((c) => size(c.id).w)),
+    h: Math.max(...kidsOf(n).map((c) => size(c.id).h)),
+  });
+  const width = new Map<string, number>();
+  const measure = (n: TreeNode): number => {
+    const kids = kidsOf(n);
+    let w = size(n.id).w;
+    if (isGrid(n)) w = Math.max(w, cols * cell(n).w + (cols - 1) * gapX);
+    else if (kids.length) w = Math.max(w, kids.reduce((sum, c) => sum + measure(c), 0) + gapX * (kids.length - 1));
+    width.set(n.id, w);
+    return w;
+  };
+  measure(root);
+
+  const out: Record<string, { x: number; y: number }> = {};
+  const place = (n: TreeNode, left: number, top: number) => {
+    const w = width.get(n.id)!;
+    const { h } = size(n.id);
+    const cx = left + w / 2;
+    out[n.id] = { x: cx, y: top + h / 2 };
+    const kids = kidsOf(n);
+    const childTop = top + h + gapY;
+    if (isGrid(n)) {
+      const c = cell(n);
+      kids.forEach((k, i) => {
+        const row = Math.floor(i / cols);
+        const inRow = Math.min(cols, kids.length - row * cols);
+        const x0 = cx - (inRow * c.w + (inRow - 1) * gapX) / 2;
+        out[k.id] = { x: x0 + (i % cols) * (c.w + gapX) + c.w / 2, y: childTop + row * (c.h + gapY / 2) + c.h / 2 };
+      });
+      return;
+    }
+    const total = kids.reduce((sum, k) => sum + width.get(k.id)!, 0) + gapX * Math.max(0, kids.length - 1);
+    let x = cx - total / 2;
+    for (const k of kids) {
+      place(k, x, childTop);
+      x += width.get(k.id)! + gapX;
+    }
+  };
+  place(root, -width.get(root.id)! / 2, -size(root.id).h / 2);
+  return out;
+}
+
 /** Spanning tree (breadth first) of everything reachable from `rootId`, ignoring edge direction.
     Strong edges are followed first; weak edges (a clause's second law, a note string) only pick
     up what the strong edges cannot reach, so every card sits under its main parent. */
 export function radialFrom(rootId: string, edges: SimpleEdge[], isWeak: (edgeId: string) => boolean = () => false): TreeNode {
   const adjacency = (weak: boolean) => {
-    const adj = new Map<string, string[]>();
+    const adj = new Map<string, { to: string; edge: string }[]>();
     for (const e of edges) {
       if (!weak && isWeak(e.id)) continue;
-      adj.set(e.source, [...(adj.get(e.source) ?? []), e.target]);
-      adj.set(e.target, [...(adj.get(e.target) ?? []), e.source]);
+      adj.set(e.source, [...(adj.get(e.source) ?? []), { to: e.target, edge: e.id }]);
+      adj.set(e.target, [...(adj.get(e.target) ?? []), { to: e.source, edge: e.id }]);
     }
     return adj;
   };
   const root: TreeNode = { id: rootId, children: [] };
   const seen = new Set([rootId]);
   const byId = new Map([[rootId, root]]);
-  const bfs = (adj: Map<string, string[]>, start: TreeNode[]) => {
+  const bfs = (adj: Map<string, { to: string; edge: string }[]>, start: TreeNode[]) => {
     const queue = [...start];
     while (queue.length) {
       const node = queue.shift()!;
-      for (const next of adj.get(node.id) ?? []) {
+      for (const { to: next, edge } of adj.get(node.id) ?? []) {
         if (seen.has(next)) continue;
         seen.add(next);
-        const child: TreeNode = { id: next, children: [] };
+        const child: TreeNode = { id: next, children: [], via: edge };
         node.children!.push(child);
         byId.set(next, child);
         queue.push(child);

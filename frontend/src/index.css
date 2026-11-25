@@ -383,13 +383,62 @@
   .desk-zoom {
     display: inline-grid;
     place-items: center;
-    height: 2rem;
-    min-width: 2rem;
+    height: 2.25rem;
+    min-width: 2.25rem;
     border-radius: 999px;
     transition: background 0.2s;
   }
   .desk-zoom:hover {
     background: rgb(255 255 255 / 0.14);
+  }
+  .desk-zoom-full {
+    color: #ffd86b;
+  }
+  .desk-zoom-full:hover {
+    background: rgb(255 216 107 / 0.2);
+  }
+  /* full size opens with a short grow, so the change is felt */
+  .desk-enter {
+    animation: desk-enter 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* company: a round seal with a saffron rim, nothing else on the board looks like it */
+  .desk-seal {
+    background: radial-gradient(circle at 50% 30%, #234aa6 0%, #12286a 55%, #0a1430 100%);
+    box-shadow:
+      0 0 0 6px #0a1430,
+      0 0 0 9px #ffd86b,
+      0 0 0 18px rgb(255 216 107 / 0.16),
+      0 0 110px 30px rgb(42 82 176 / 0.55);
+  }
+  .desk-seal::before {
+    content: "";
+    position: absolute;
+    inset: 16px;
+    border-radius: 999px;
+    border: 1.5px dashed rgb(255 216 107 / 0.5);
+    pointer-events: none;
+  }
+  .desk-root .desk-seal::before {
+    animation: spin 90s linear infinite;
+  }
+  .desk-seal-selected {
+    box-shadow:
+      0 0 0 6px #0a1430,
+      0 0 0 10px #ffffff,
+      0 0 0 20px rgb(255 255 255 / 0.18),
+      0 0 110px 30px rgb(42 82 176 / 0.6);
+  }
+  /* document: the folded top-right corner of the sheet */
+  .desk-fold {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 30px;
+    height: 30px;
+    border-bottom-left-radius: 5px;
+    background: linear-gradient(225deg, transparent 50%, #c3d0e4 50%);
+    filter: drop-shadow(-2px 3px 2px rgb(0 0 0 / 0.25));
+    pointer-events: none;
   }
   /* semantic zoom: far away, every card shows one big line instead of small print */
   .desk-far-face {
@@ -502,5 +551,81 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@keyframes desk-enter {
+  from {
+    opacity: 0.35;
+    transform: scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- desk over React Flow
+   React Flow's stylesheet is not in a cascade layer, so it outranks every @layer rule.
+   Rules that change React Flow's own elements therefore live here, unlayered. */
+
+/* strings are easy to catch: the invisible hit line is about 28 px wide on screen at any zoom */
+.desk-canvas .react-flow__edge-interaction {
+  stroke-width: calc(28px / var(--desk-zoom, 1));
+}
+.desk-canvas .react-flow__edge {
+  cursor: pointer;
+}
+.desk-canvas .react-flow__edge:hover .desk-string {
+  filter: drop-shadow(0 0 5px rgb(255 216 107 / 0.95));
+}
+.desk-canvas .react-flow__edge:hover .desk-string-glow {
+  stroke-opacity: 0.55;
+}
+
+/* the "+" port on a card's right edge: drag from it to another card */
+.desk-canvas .react-flow__handle.desk-port {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  background: #ffd86b;
+  box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.6);
+  opacity: 0;
+  cursor: crosshair;
+  transition:
+    opacity 0.15s,
+    scale 0.15s;
+}
+.desk-canvas .react-flow__node:hover .desk-port,
+.desk-canvas .react-flow__node.selected .desk-port {
+  opacity: 1;
+}
+.desk-canvas .react-flow__handle.desk-port:hover {
+  scale: 1.25;
+}
+
+/* picking the second card for "Ulaş" */
+.desk-canvas.desk-linking .react-flow__pane,
+.desk-canvas.desk-linking .react-flow__node {
+  cursor: crosshair;
+}
+.desk-canvas.desk-linking .react-flow__node:not(.desk-link-source):hover {
+  outline: 3px dashed #ffd86b;
+  outline-offset: 8px;
+  border-radius: 18px;
+}
+.desk-canvas .react-flow__node.desk-link-source {
+  outline: 3px solid #ffd86b;
+  outline-offset: 8px;
+  border-radius: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-enter,
+  .desk-root .desk-seal::before {
+    animation: none;
   }
 }

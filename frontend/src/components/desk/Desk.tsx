@@ -1,5 +1,5 @@
-/* The inspector's desk: an interactive radial board.
-   Drag cards, cut or draw strings, confirm or reject, re-root, add notes, reset.
+/* The inspector's desk: an interactive board, as rings around a root or as a top-down tree.
+   Drag cards, link any two cards, cut strings, confirm or reject, re-root, add notes, reset.
    Layout state lives in localStorage per board; decisions and citations go through the API. */
 import "@xyflow/react/dist/style.css";
 import {
@@ -17,18 +17,18 @@ import {
 } from "@xyflow/react";
 import type { Connection, Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
-import { CircleHelp, Maximize2, Minimize2, Minus, Plus, RotateCcw, Scan, StickyNote } from "lucide-react";
+import { CircleHelp, Link2, Maximize, Maximize2, Minimize, Minimize2, Minus, Network, Orbit, Plus, RotateCcw, StickyNote, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject, WheelEvent } from "react";
 import { toast } from "sonner";
 import type { Decision } from "../../lib/types";
 import { Girih } from "../fx";
 import { DeskContext } from "./context";
-import type { DeskActions } from "./context";
-import { deskEdgeTypes } from "./edges";
+import type { DeskActions, DeskString } from "./context";
+import { COLOR, deskEdgeTypes } from "./edges";
 import type { DeskEdgeData } from "./edges";
 import { NODE_SIZE, deskNodeTypes } from "./nodes";
-import { lineage, radialFrom, radialTree, ringRadii, sectors } from "./tree";
+import { lineage, radialFrom, radialTree, ringRadii, sectors, tidyTree } from "./tree";
 import type { TreeNode } from "./tree";
 
 type DeskEdge = Edge<DeskEdgeData>;
@@ -43,6 +43,8 @@ interface Stored {
   noteEdges: { id: string; source: string; target: string }[];
   root: string | null;
   collapsed: string[] | null;
+  /** rings around the root, or a top-down tree */
+  mode?: "radial" | "tree";
 }
 
 const EMPTY: Stored = { positions: {}, notes: [], noteEdges: [], root: null, collapsed: null };
@@ -68,7 +70,21 @@ function descendants(tree: TreeNode, id: string): string[] {
 
 /** Zoom controls with the current scale. It also tells the canvas its zoom: cards switch to their
     big-type face when far, and the labels of strings in focus keep a readable size. */
-function ZoomBar({ canvas, cards, onFar }: { canvas: RefObject<HTMLDivElement | null>; cards: { id: string }[]; onFar: (far: boolean) => void }) {
+function ZoomBar({
+  canvas,
+  cards,
+  onFar,
+  full,
+  onFull,
+  onZoom,
+}: {
+  canvas: RefObject<HTMLDivElement | null>;
+  cards: { id: string }[];
+  onFar: (far: boolean) => void;
+  full: boolean;
+  onFull: () => void;
+  onZoom: (dir: 1 | -1) => void;
+}) {
   const flow = useReactFlow();
   const { zoom } = useViewport();
   const far = zoom < FAR_ZOOM;
@@ -81,17 +97,18 @@ function ZoomBar({ canvas, cards, onFar }: { canvas: RefObject<HTMLDivElement | 
   }, [zoom, canvas]);
   return (
     <Panel position="bottom-left" className="!m-3 flex items-center gap-0.5 rounded-full bg-night/85 p-1 text-white ring-1 ring-white/15 backdrop-blur">
-      <button type="button" className="desk-zoom" onClick={() => flow.zoomOut({ duration: 200 })} aria-label="Kiçraytiriş" title="Kiçraytiriş">
+      <button type="button" className="desk-zoom" onClick={() => onZoom(-1)} aria-label="Kiçraytiriş" title="Kiçraytiriş (−)">
         <Minus className="size-4" aria-hidden />
       </button>
-      <button type="button" className="desk-zoom w-14 text-[12.5px] font-semibold tabular-nums" onClick={() => flow.zoomTo(1, { duration: 250 })} title="Asl ölçam (100%)">
+      <button type="button" className="desk-zoom w-14 text-[12.5px] font-semibold tabular-nums" onClick={() => flow.fitView({ ...fitOptions, nodes: cards })} title="Hammasini körsatiş (0)">
         {Math.round(zoom * 100)}%
       </button>
-      <button type="button" className="desk-zoom" onClick={() => flow.zoomIn({ duration: 200 })} aria-label="Kattalaştiriş" title="Kattalaştiriş">
+      <button type="button" className="desk-zoom" onClick={() => onZoom(1)} aria-label="Kattalaştiriş" title="Kattalaştiriş (+)">
         <Plus className="size-4" aria-hidden />
       </button>
-      <button type="button" className="desk-zoom" onClick={() => flow.fitView({ ...fitOptions, nodes: cards })} aria-label="Hammasini körsatiş" title="Hammasini körsatiş">
-        <Scan className="size-4" aria-hidden />
+      <span className="mx-1 h-5 w-px bg-white/20" aria-hidden />
+      <button type="button" className="desk-zoom desk-zoom-full" onClick={onFull} aria-label={full ? "Kiçraytiriş" : "Butun ekran"} title={full ? "Kiçraytiriş (Esc)" : "Butun ekran (F)"}>
+        {full ? <Minimize className="size-[18px]" aria-hidden /> : <Maximize className="size-[18px]" aria-hidden />}
       </button>
     </Panel>
   );
@@ -104,7 +121,7 @@ const STRINGS: [string, string, boolean][] = [
   ["#f5a623", "Kutilmoqda: örta", false],
   ["#7da2f0", "Kutilmoqda: past", false],
   ["rgba(255,255,255,0.55)", "Band keltirgan ikkinçi qonun", true],
-  ["#ffd86b", "Izoh ipi", true],
+  ["#ffd86b", "Qöl bilan ulangan ip (izoh yoki ikki karta)", true],
 ];
 
 /** What the colours mean and how to work the desk. */
@@ -123,10 +140,11 @@ function HelpCard() {
       <p className="mb-2 mt-4 text-[11.5px] font-semibold text-white/55">Boşqaruv</p>
       <ul className="space-y-1.5">
         <li>Kartani bosing: tepasida amallar çiqadi. Ikki marta bossangiz oçiladi.</li>
-        <li>Ipni bosing, keyin qayçi bilan uzing.</li>
-        <li>Karta çetidagi sariq nuqtadan qonunga torting: yangi ip.</li>
-        <li>Ctrl + ğildirak yoki pastdagi +/−: kattalaştiriş.</li>
-        <li>F: butun ekran. Esc: çiqiş.</li>
+        <li>Ulaş: «Ulaş»ni bosing, keyin ikkinçi kartani. Yoki karta çetidagi sariq «+» dan torting. Band va qonun ulansa, modda tanlanadi.</li>
+        <li>Ip: çiziq yoki undagi yozuvni bosing; kartadagi «Iplar» röyxatidan ham tanlaş va uziş mumkin.</li>
+        <li>«Ildiz»: istalgan kartadan halqa yoki daraxt quriladi.</li>
+        <li>Ctrl + ğildirak, +/− yoki 0: kattalaştiriş va hammasini körsatiş.</li>
+        <li>F yoki burçakdagi belgi: butun ekran. Esc: çiqiş.</li>
       </ul>
     </div>
   );
@@ -145,7 +163,8 @@ export interface DeskProps {
   decisionOf?: (nodeId: string) => Decision | null;
   onDecide?: (nodeId: string, decision: Decision) => void;
   onCutEdge?: (edge: DeskEdge) => void;
-  onConnectNodes?: (source: string, target: string) => void;
+  /** a page turns some pairs into real citations; return true when it took the pair over */
+  onConnectNodes?: (source: string, target: string) => boolean;
   onOpenNode?: (nodeId: string) => void;
   onSelectNode?: (nodeId: string | null) => void;
   focusId?: string | null;
@@ -177,6 +196,7 @@ function DeskInner(props: DeskProps) {
   const [wheelHint, setWheelHint] = useState(false);
   const [help, setHelp] = useState(false);
   const [far, setFar] = useState(false);
+  const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
   // camera rules: fit by itself only until the inspector moves the view; then only on request
   const auto = useRef(true);
@@ -242,12 +262,39 @@ function DeskInner(props: DeskProps) {
     return (id: string) => NODE_SIZE[types.get(id) ?? "note"] ?? NODE_SIZE.note;
   }, [baseNodes]);
 
-  // radial layout from the current root
-  const { layout, rings } = useMemo(() => {
+  // layout from the current root: rings around it, or a tree hanging from it
+  const mode = stored.mode ?? "radial";
+  const { layout, rings, branches } = useMemo(() => {
     const tree = radialFrom(root, visibleEdges.map((e) => ({ id: e.id, source: e.source, target: e.target })), isWeak);
+    const via = new Set<string>();
+    const walk = (n: TreeNode) => {
+      if (n.via) via.add(n.via);
+      n.children?.forEach(walk);
+    };
+    walk(tree);
+    if (mode === "tree") return { layout: tidyTree(tree, { size: sizeOf }), rings: [] as number[], branches: via };
     const sized = ringRadii(sectors(tree), radii, sizeOf);
-    return { layout: radialTree(tree, sized), rings: sized };
-  }, [root, visibleEdges, radii, isWeak, sizeOf]);
+    return { layout: radialTree(tree, sized), rings: sized, branches: via };
+  }, [root, visibleEdges, radii, isWeak, sizeOf, mode]);
+
+  const titleOf = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const n of baseNodes) {
+      const d = n.data as Record<string, unknown>;
+      names.set(
+        n.id,
+        n.type === "clause"
+          ? `${d.number ? `${d.number}-band` : "Band"}: ${d.category}`
+          : n.type === "company"
+            ? String(d.name)
+            : n.type === "doc"
+              ? String(d.company)
+              : String(d.title ?? n.id),
+      );
+    }
+    for (const note of stored.notes) names.set(note.id, `Izoh: ${note.text}`);
+    return (id: string) => names.get(id) ?? id;
+  }, [baseNodes, stored.notes]);
 
   const lit = useMemo(() => (selected ? lineage(root, visibleEdges, selected) : new Set<string>()), [selected, root, visibleEdges]);
 
@@ -286,13 +333,23 @@ function DeskInner(props: DeskProps) {
     };
     baseNodes.forEach((n, i) => {
       if (hidden.has(n.id)) return;
-      out.push({ ...n, position: place(n, i), className: clsx(n.className, !matches(n.id) && "desk-dim") });
+      out.push({
+        ...n,
+        position: place(n, i),
+        className: clsx(n.className, !matches(n.id) && "desk-dim", linkFrom === n.id && "desk-link-source"),
+      });
     });
     stored.notes.forEach((note) => {
-      out.push({ id: note.id, type: "note", position: { x: note.x, y: note.y }, data: { text: note.text } });
+      out.push({
+        id: note.id,
+        type: "note",
+        position: { x: note.x, y: note.y },
+        data: { text: note.text },
+        className: clsx(linkFrom === note.id && "desk-link-source"),
+      });
     });
     return out;
-  }, [baseNodes, stored, layout, rings, hidden, root, rootId, ringLabels, matches]);
+  }, [baseNodes, stored, layout, rings, hidden, root, rootId, ringLabels, matches, linkFrom]);
 
   const layoutEdges: DeskEdge[] = useMemo(
     () =>
@@ -303,9 +360,10 @@ function DeskInner(props: DeskProps) {
           ...(e.data as DeskEdgeData),
           active: lit.has(e.id),
           dim: !matches(e.source) || !matches(e.target),
+          shape: mode === "tree" && branches.has(e.id) ? "elbow" : "curve",
         },
       })),
-    [visibleEdges, lit, matches],
+    [visibleEdges, lit, matches, mode, branches],
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(layoutNodes);
@@ -402,13 +460,37 @@ function DeskInner(props: DeskProps) {
     [stored, save, allEdges, props],
   );
 
+  // Zoom steps add up: a quick second click starts from where the first one is heading, not from
+  // the middle of its animation, and each step is a clear 35%.
+  const zoomGoal = useRef<{ z: number; until: number } | null>(null);
+  const stepZoom = useCallback(
+    (dir: 1 | -1) => {
+      const now = performance.now();
+      const base = zoomGoal.current && now < zoomGoal.current.until ? zoomGoal.current.z : flow.getZoom();
+      const z = Math.min(1.8, Math.max(0.1, base * (dir > 0 ? 1.35 : 1 / 1.35)));
+      zoomGoal.current = { z, until: now + 240 };
+      flow.zoomTo(z, { duration: 200 });
+    },
+    [flow],
+  );
+
   // Delete / Backspace cuts the selected string
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (e.key === "Escape" && linkFrom) {
+        setLinkFrom(null);
+        return;
+      }
       if (e.key === "Escape" && help) {
         setHelp(false);
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "0")) {
+        e.preventDefault();
+        if (e.key === "0") flow.fitView({ ...fitOptions, nodes: flow.getNodes().filter((n) => n.type !== "rings") });
+        else stepZoom(e.key === "-" ? -1 : 1);
         return;
       }
       if (e.key === "Escape" && focusMode) setFocus(false);
@@ -426,11 +508,36 @@ function DeskInner(props: DeskProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [edges, cutEdge, focusMode, setFocus, help]);
+  }, [edges, cutEdge, focusMode, setFocus, help, linkFrom, flow, stepZoom]);
+
+  const selectEdge = (edgeId: string) => {
+    setSelected(null);
+    setEdges((es) => es.map((e) => (!!e.selected === (e.id === edgeId) ? e : { ...e, selected: e.id === edgeId })));
+    setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+  };
+  const stringsOf = (id: string): DeskString[] =>
+    visibleEdges
+      .filter((e) => e.source === id || e.target === id)
+      .map((e) => ({
+        id: e.id,
+        other: titleOf(e.source === id ? e.target : e.source),
+        label: e.data?.label,
+        color: COLOR[e.data?.tone ?? "support"],
+        dashed: !!e.data?.dashed,
+        cuttable: !!e.data?.cuttable,
+      }));
 
   const actions: DeskActions = {
     rootId: root,
     selectedId: selected,
+    mode,
+    linkFrom,
+    startLink: (id) => {
+      setSelected(null);
+      setLinkFrom(id);
+    },
+    stringsOf,
+    selectEdge,
     collapsed,
     hiddenCount,
     busy: props.busy ?? new Set(),
@@ -463,16 +570,20 @@ function DeskInner(props: DeskProps) {
       }),
   };
 
-  const onConnect = (c: Connection) => {
-    if (!c.source || !c.target || c.source === c.target) return;
-    const isNote = (id: string) => stored.notes.some((n) => n.id === id);
-    if (isNote(c.source) || isNote(c.target)) {
-      const id = `ne-${c.source}-${c.target}`;
-      if (stored.noteEdges.some((e) => e.id === id)) return;
-      save({ ...stored, noteEdges: [...stored.noteEdges, { id, source: c.source, target: c.target }] });
+  // Any two cards can be linked. A clause and a law become a citation (the page asks for the
+  // article); every other pair is the inspector's own string, kept with the board layout.
+  const connect = (a: string, b: string) => {
+    if (a === b || a === "__rings" || b === "__rings") return;
+    if (props.onConnectNodes?.(a, b)) return;
+    if (allEdges.some((e) => (e.source === a && e.target === b) || (e.source === b && e.target === a))) {
+      toast.info("Bu kartalar allaqaçon ulangan");
       return;
     }
-    props.onConnectNodes?.(c.source, c.target);
+    save({ ...stored, noteEdges: [...stored.noteEdges, { id: `ne-${a}-${b}`, source: a, target: b }] });
+    toast.success("Kartalar ulandi");
+  };
+  const onConnect = (c: Connection) => {
+    if (c.source && c.target) connect(c.source, c.target);
   };
 
   const addNote = () => {
@@ -501,6 +612,13 @@ function DeskInner(props: DeskProps) {
 
   const onNodeClick: NodeMouseHandler = (_, n) => {
     if (n.id === "__rings") return;
+    if (linkFrom) {
+      // second click of "Ulaş": the clicked card is the other end
+      const from = linkFrom;
+      setLinkFrom(null);
+      if (n.id !== from) connect(from, n.id);
+      return;
+    }
     boardPick.current = n.id;
     setSelected(n.id);
     props.onSelectNode?.(n.id);
@@ -532,7 +650,8 @@ function DeskInner(props: DeskProps) {
           "desk-canvas overflow-hidden",
           animating && "desk-animating",
           far && "desk-far",
-          focusMode ? "fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", props.className),
+          linkFrom && "desk-linking",
+          focusMode ? "desk-enter fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", props.className),
         )}
         onWheel={onWheel}
       >
@@ -560,6 +679,7 @@ function DeskInner(props: DeskProps) {
           onNodeClick={onNodeClick}
           onEdgeClick={() => setSelected(null)}
           onPaneClick={() => {
+            setLinkFrom(null);
             setHelp(false);
             setSelected(null);
             props.onSelectNode?.(null);
@@ -610,6 +730,33 @@ function DeskInner(props: DeskProps) {
             </div>
             {/* full size and the legend live apart from the tools, so nothing ever covers them */}
             <div className="pointer-events-auto relative ml-auto flex items-center gap-2">
+              <div className="flex items-center gap-1 rounded-full bg-night/80 p-1 ring-1 ring-white/15 backdrop-blur" role="group" aria-label="Körinish">
+                {(
+                  [
+                    ["radial", "Halqa", <Orbit key="o" className="size-3.5" aria-hidden />],
+                    ["tree", "Daraxt", <Network key="n" className="size-3.5" aria-hidden />],
+                  ] as const
+                ).map(([key, label, icon]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={mode === key}
+                    onClick={() => {
+                      if (mode === key) return;
+                      animate();
+                      save({ ...stored, mode: key, positions: {} });
+                      setFitToken((t) => t + 1);
+                    }}
+                    className={clsx(
+                      "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors",
+                      mode === key ? "bg-white text-night" : "text-white/75 hover:text-white",
+                    )}
+                  >
+                    {icon}
+                    {label}
+                  </button>
+                ))}
+              </div>
               <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="desk-tool">
                 <CircleHelp className="size-4" aria-hidden /> Belgilar
               </button>
@@ -625,7 +772,16 @@ function DeskInner(props: DeskProps) {
               {help && <HelpCard />}
             </div>
           </Panel>
-          <ZoomBar canvas={wrapRef} cards={cards} onFar={setFar} />
+          {linkFrom && (
+            <Panel position="top-center" className="!mt-[68px] flex items-center gap-3 rounded-full bg-saffron py-1.5 pl-4 pr-1.5 text-[13px] font-semibold text-night shadow-[0_14px_40px_-12px_rgb(0_0_0/0.7)]">
+              <Link2 className="size-4 shrink-0" aria-hidden />
+              <span className="max-w-[46vw] truncate">«{titleOf(linkFrom)}» kartasidan ip: ikkinçi kartani bosing</span>
+              <button type="button" onClick={() => setLinkFrom(null)} className="inline-flex h-7 items-center gap-1 rounded-full bg-night px-3 text-[12px] text-white" title="Esc">
+                <X className="size-3.5" aria-hidden /> Bekor
+              </button>
+            </Panel>
+          )}
+          <ZoomBar canvas={wrapRef} cards={cards} onFar={setFar} full={focusMode} onFull={() => setFocus(!focusMode)} onZoom={stepZoom} />
           <MiniMap
             pannable
             zoomable

@@ -1,5 +1,6 @@
-/* Cards for the inspector's desk. Selecting a card shows its toolbar; the dot on the
-   right starts a new string; while a string is being drawn the whole card accepts it. */
+/* Cards for the inspector's desk. Selecting a card shows its toolbar. Any card links to any other:
+   drag from the yellow port on its right edge, or press "Ulaş" and click the other card. While a
+   string is being drawn the whole card accepts it. */
 import { Handle, NodeToolbar, Position, useConnection } from "@xyflow/react";
 import type { Node, NodeProps } from "@xyflow/react";
 import clsx from "clsx";
@@ -11,13 +12,17 @@ import {
   Crosshair,
   FileText,
   Library,
+  Link2,
+  Plus,
   RotateCcw,
   Scale,
+  Scissors,
+  Spline,
   StickyNote,
   Trash2,
   X,
 } from "lucide-react";
-import { memo, useLayoutEffect, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { SEVERITY_LABEL, SEVERITY_TONE } from "../../lib/labels";
 import type { Decision, Severity } from "../../lib/types";
@@ -26,7 +31,7 @@ import { useDesk } from "./context";
 
 /* ------------------------------------------------------------------ shared */
 
-function Ports({ connectable = true }: { connectable?: boolean }) {
+function Ports() {
   const inProgress = useConnection((c) => c.inProgress);
   return (
     <>
@@ -34,19 +39,12 @@ function Ports({ connectable = true }: { connectable?: boolean }) {
       <Handle
         type="target"
         position={Position.Left}
-        isConnectable={connectable}
         className="!absolute !inset-0 !h-full !w-full !transform-none !rounded-[inherit] !border-0 !bg-transparent"
-        style={{ pointerEvents: inProgress && connectable ? "all" : "none", opacity: 0 }}
+        style={{ pointerEvents: inProgress ? "all" : "none", opacity: 0 }}
       />
-      <Handle
-        type="source"
-        position={Position.Right}
-        isConnectable={connectable}
-        className={clsx(
-          "desk-port !size-3.5 !border-2 !border-white !bg-saffron transition-opacity",
-          connectable ? "opacity-0 group-hover:opacity-100" : "!opacity-0",
-        )}
-      />
+      <Handle type="source" position={Position.Right} className="desk-port" title="Tortib boşqa kartaga ulang">
+        <Plus className="pointer-events-none size-3.5 text-night" strokeWidth={3} aria-hidden />
+      </Handle>
     </>
   );
 }
@@ -57,27 +55,49 @@ function ToolButton({
   label,
   tone = "plain",
   disabled,
+  title,
 }: {
   onClick: () => void;
   icon: ReactNode;
   label: string;
-  tone?: "plain" | "green" | "red";
+  tone?: "plain" | "green" | "red" | "accent";
   disabled?: boolean;
+  title?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      title={title}
       className={clsx(
         "nodrag inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-px disabled:opacity-50",
         tone === "green" && "bg-verdict-green text-white",
         tone === "red" && "bg-verdict-red text-white",
+        tone === "accent" && "bg-saffron text-night",
         tone === "plain" && "bg-white text-ink",
       )}
     >
       {icon}
       {label}
+    </button>
+  );
+}
+
+function IconTool({ onClick, icon, label, active }: { onClick: () => void; icon: ReactNode; label: string; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      className={clsx(
+        "nodrag grid size-8 place-items-center rounded-full shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-px",
+        active ? "bg-saffron text-night" : "bg-white text-ink",
+      )}
+    >
+      {icon}
     </button>
   );
 }
@@ -103,10 +123,92 @@ function Toolbar({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-function RootTool({ id }: { id: string }) {
+/** The strings at this card: each one can be picked or cut without aiming at the line. */
+function StringsTool({ id }: { id: string }) {
   const desk = useDesk();
-  if (desk.rootId === id) return null;
-  return <ToolButton onClick={() => desk.makeRoot(id)} icon={<Crosshair className="size-3.5" aria-hidden />} label="Markazga" />;
+  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState({ x: "left-0", y: "top-full mt-2" });
+  const ref = useRef<HTMLDivElement>(null);
+  const list = desk.stringsOf(id);
+  if (!list.length) return null;
+  // open toward the free side of the canvas so the list is never cut off
+  const toggle = () => {
+    const r = ref.current?.getBoundingClientRect();
+    const box = ref.current?.closest(".desk-canvas")?.getBoundingClientRect();
+    if (r && box) {
+      const height = Math.min(300, list.length * 44 + 16);
+      setSide({
+        x: box.right - r.left >= 310 ? "left-0" : "right-0",
+        y: box.bottom - r.bottom >= height + 12 ? "top-full mt-2" : "bottom-full mb-2",
+      });
+    }
+    setOpen((o) => !o);
+  };
+  return (
+    <div ref={ref} className="relative">
+      <IconTool onClick={toggle} icon={<Spline className="size-4" aria-hidden />} label={`Iplar (${list.length})`} active={open} />
+      {open && (
+        <div
+          className={clsx(
+            "nodrag nowheel absolute z-10 max-h-[300px] w-[300px] overflow-y-auto rounded-[14px] bg-night/95 p-1.5 text-white shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)] ring-1 ring-white/15",
+            side.x,
+            side.y,
+          )}
+        >
+          {list.map((s) => (
+            <div key={s.id} className="flex items-center gap-2 rounded-[10px] px-2 py-1.5 hover:bg-white/10">
+              <i className="w-5 shrink-0" style={{ borderTop: `2px ${s.dashed ? "dashed" : "solid"} ${s.color}` }} aria-hidden />
+              <button
+                type="button"
+                className="min-w-0 flex-1 truncate text-left text-[12.5px]"
+                title="Ipni tanlaş"
+                onClick={() => {
+                  setOpen(false);
+                  desk.selectEdge(s.id);
+                }}
+              >
+                {s.other}
+                {s.label && <span className="text-white/55"> ({s.label})</span>}
+              </button>
+              {s.cuttable && (
+                <button
+                  type="button"
+                  title="Uziş"
+                  aria-label="Uziş"
+                  onClick={() => {
+                    setOpen(false);
+                    desk.cutEdge(s.id);
+                  }}
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-verdict-red text-white hover:brightness-110"
+                >
+                  <Scissors className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Root, link and strings: the same three on every card. */
+function CommonTools({ id }: { id: string }) {
+  const desk = useDesk();
+  return (
+    <>
+      {desk.rootId !== id && (
+        <ToolButton
+          onClick={() => desk.makeRoot(id)}
+          icon={<Crosshair className="size-3.5" aria-hidden />}
+          label="Ildiz"
+          title={desk.mode === "tree" ? "Şu kartadan daraxt qiliş" : "Şu kartani markazga qöyiş"}
+        />
+      )}
+      <ToolButton onClick={() => desk.startLink(id)} icon={<Link2 className="size-3.5" aria-hidden />} label="Ulaş" title="Boşqa kartaga ip tortiş" />
+      <StringsTool id={id} />
+    </>
+  );
 }
 
 function CollapseBadge({ id }: { id: string }) {
@@ -117,83 +219,96 @@ function CollapseBadge({ id }: { id: string }) {
     <button
       type="button"
       onClick={() => desk.toggleCollapse(id)}
-      className="nodrag absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-saffron px-2.5 py-0.5 text-[11.5px] font-bold text-night shadow"
+      className="nodrag absolute -bottom-3 left-1/2 z-[3] -translate-x-1/2 rounded-full bg-saffron px-2.5 py-0.5 text-[11.5px] font-bold text-night shadow"
     >
       +{hidden}
     </button>
   );
 }
 
-/* ------------------------------------------------------------------ root: document */
+/* ------------------------------------------------------------------ document: a sheet of paper */
 
 export type DeskDocData = { company: string; title: string; subtitle?: string; unfair: number; confirmed: number; rejected: number };
+
+const FOLD = "polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%)";
 
 export const DeskDoc = memo(function DeskDoc({ id, data, selected }: NodeProps<Node<DeskDocData, "doc">>) {
   const desk = useDesk();
   const isRoot = desk.rootId === id;
   return (
-    <div className={clsx("group relative w-[250px]", isRoot && "desk-root")}>
+    <div className={clsx("group relative w-[280px]", isRoot && "desk-root")}>
       <Toolbar id={id}>
-        <RootTool id={id} />
-        {desk.openNode && <ToolButton onClick={() => desk.openNode!(id)} icon={<FileText className="size-3.5" aria-hidden />} label="Oçiş" />}
+        <CommonTools id={id} />
+        {desk.openNode && <IconTool onClick={() => desk.openNode!(id)} icon={<FileText className="size-4" aria-hidden />} label="Oçiş" />}
       </Toolbar>
-      <div
-        className={clsx(
-          "card-pin relative rounded-[14px] bg-sheet p-4 text-ink",
-          selected ? "shadow-[0_0_0_3px_rgb(255_216_107/0.95),0_24px_60px_-18px_rgb(0_0_0/0.75)]" : "shadow-[0_24px_60px_-20px_rgb(0_0_0/0.7)]",
-        )}
-      >
-        <Ports connectable={false} />
-        <div className="desk-far-face gap-2 bg-sheet px-5" aria-hidden>
-          <span className="line-clamp-2 text-[28px] font-bold leading-[1.1]">{data.company}</span>
-          <span className="flex gap-2 text-[19px] font-bold">
-            <span className="text-carmine">{data.unfair} band</span>
-            <span className="text-verdict-green">{data.confirmed} ✓</span>
-            <span className="text-verdict-red">{data.rejected} ✗</span>
-          </span>
+      {/* sheets under the top one: this card is a document */}
+      <span className="absolute inset-0 translate-x-[10px] translate-y-[9px] rotate-[2.2deg] rounded-[4px] bg-[#c9d4e6]" style={{ clipPath: FOLD }} aria-hidden />
+      <span className="absolute inset-0 translate-x-[5px] translate-y-[5px] rotate-[1deg] rounded-[4px] bg-[#e3e9f3]" style={{ clipPath: FOLD }} aria-hidden />
+      <div className="card-pin relative" style={{ filter: "drop-shadow(0 22px 26px rgb(0 0 0 / 0.55))" }}>
+        <div
+          className={clsx("relative min-h-[150px] overflow-hidden rounded-[4px] bg-white text-ink", selected && "ring-[3px] ring-inset ring-saffron")}
+          style={{ clipPath: FOLD }}
+        >
+          <Ports />
+          <div className="flex items-center gap-2 bg-turquoise px-4 py-2 pr-10 text-[12px] font-semibold text-white">
+            <FileText className="size-3.5" aria-hidden /> {data.subtitle ?? "Hujjat"}
+          </div>
+          <div className="px-4 pb-4 pt-3">
+            <p className="text-[16px] font-semibold leading-snug">{data.company}</p>
+            <p className="line-clamp-2 font-serif text-[12.5px] leading-snug text-ink-soft">{data.title}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11.5px] font-semibold">
+              <span className="rounded-full bg-carmine-50 px-2 py-0.5 text-carmine">{data.unfair} band</span>
+              <span className="rounded-full bg-verdict-green-50 px-2 py-0.5 text-verdict-green">{data.confirmed} tasdiq</span>
+              <span className="rounded-full bg-verdict-red-50 px-2 py-0.5 text-verdict-red">{data.rejected} rad</span>
+            </div>
+          </div>
+          <div className="desk-far-face gap-2 bg-white px-5" aria-hidden>
+            <span className="flex items-center gap-2 text-[17px] font-semibold text-turquoise">
+              <FileText className="size-5" aria-hidden /> Hujjat
+            </span>
+            <span className="line-clamp-2 text-[27px] font-bold leading-[1.1]">{data.company}</span>
+            <span className="flex gap-2 text-[19px] font-bold">
+              <span className="text-carmine">{data.unfair} band</span>
+              <span className="text-verdict-green">{data.confirmed} ✓</span>
+              <span className="text-verdict-red">{data.rejected} ✗</span>
+            </span>
+          </div>
         </div>
-        <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-faint">
-          <FileText className="size-3.5" aria-hidden /> {data.subtitle ?? "Hujjat"}
-        </p>
-        <p className="mt-1 text-[15px] font-semibold leading-snug">{data.company}</p>
-        <p className="text-[12.5px] leading-snug text-ink-soft">{data.title}</p>
-        <div className="mt-3 flex flex-wrap gap-1.5 text-[11.5px] font-semibold">
-          <span className="rounded-full bg-carmine-50 px-2 py-0.5 text-carmine">{data.unfair} band</span>
-          <span className="rounded-full bg-verdict-green-50 px-2 py-0.5 text-verdict-green">{data.confirmed} tasdiq</span>
-          <span className="rounded-full bg-verdict-red-50 px-2 py-0.5 text-verdict-red">{data.rejected} rad</span>
-        </div>
+        <span className="desk-fold" aria-hidden />
       </div>
       <CollapseBadge id={id} />
     </div>
   );
 });
 
-/* ------------------------------------------------------------------ root: company */
+/* ------------------------------------------------------------------ company: a round seal */
 
 export type DeskCompanyData = { name: string; documents: number; unfair: number };
 
 export const DeskCompany = memo(function DeskCompany({ id, data, selected }: NodeProps<Node<DeskCompanyData, "company">>) {
+  const desk = useDesk();
   return (
-    <div className="group relative">
+    <div className={clsx("group relative", desk.rootId === id && "desk-root")}>
       <Toolbar id={id}>
-        <RootTool id={id} />
+        <CommonTools id={id} />
       </Toolbar>
-      <div
-        className={clsx(
-          "grad-tile grid size-[200px] place-items-center rounded-full p-5 text-center text-white ring-8 ring-white/10",
-          selected ? "shadow-[0_0_0_4px_rgb(255_216_107/0.9),0_0_90px_14px_rgb(42_82_176/0.6)]" : "shadow-[0_0_90px_10px_rgb(42_82_176/0.55)]",
-        )}
-      >
-        <Ports connectable={false} />
-        <div className="desk-far-face grad-tile items-center gap-1 px-4 text-center" aria-hidden>
-          <span className="line-clamp-3 text-[27px] font-bold leading-[1.1]">{data.name}</span>
-          <span className="text-[19px] font-semibold text-white/80">{data.unfair} band</span>
+      <div className={clsx("desk-seal relative grid size-[280px] place-items-center rounded-full text-center text-white", selected && "desk-seal-selected")}>
+        <Ports />
+        <div className="relative px-9">
+          <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-saffron/15 ring-1 ring-saffron/45">
+            <Building2 className="size-6 text-saffron" aria-hidden />
+          </span>
+          <p className="mt-2 text-[12px] font-semibold text-saffron">Kompaniya</p>
+          <p className="mt-0.5 line-clamp-2 text-[22px] font-bold leading-tight">{data.name}</p>
+          <div className="mt-3 flex justify-center gap-1.5 text-[12px] font-semibold">
+            <span className="rounded-full bg-white/12 px-2.5 py-0.5">{data.documents} hujjat</span>
+            <span className="rounded-full bg-[#ff6b5e]/25 px-2.5 py-0.5 text-[#ffc2bc]">{data.unfair} band</span>
+          </div>
         </div>
-        <div>
-          <Building2 className="mx-auto size-6 text-saffron" aria-hidden />
-          <p className="mt-1.5 text-[16px] font-semibold leading-tight">{data.name}</p>
-          <p className="mt-1 text-[12px] text-white/75">{data.documents} hujjat</p>
-          <p className="text-[12px] text-white/75">{data.unfair} adolatsiz band</p>
+        <div className="desk-far-face items-center gap-1 bg-[#0f1f4d] px-8 text-center" aria-hidden>
+          <Building2 className="size-10 text-saffron" aria-hidden />
+          <span className="line-clamp-3 text-[34px] font-bold leading-[1.05]">{data.name}</span>
+          <span className="text-[22px] font-semibold text-[#ffc2bc]">{data.unfair} band</span>
         </div>
       </div>
     </div>
@@ -208,17 +323,17 @@ export const DeskLaw = memo(function DeskLaw({ id, data, selected }: NodeProps<N
   const desk = useDesk();
   const collapsed = desk.collapsed.has(id);
   return (
-    <div className="group relative w-[240px]">
+    <div className={clsx("group relative w-[240px]", desk.rootId === id && "desk-root")}>
       <Toolbar id={id}>
-        <RootTool id={id} />
+        <CommonTools id={id} />
         {data.count > 0 && (
-          <ToolButton
+          <IconTool
             onClick={() => desk.toggleCollapse(id)}
-            icon={collapsed ? <ChevronsUpDown className="size-3.5" aria-hidden /> : <ChevronsDownUp className="size-3.5" aria-hidden />}
+            icon={collapsed ? <ChevronsUpDown className="size-4" aria-hidden /> : <ChevronsDownUp className="size-4" aria-hidden />}
             label={collapsed ? "Yoyiş" : "Yiğiş"}
           />
         )}
-        {desk.openNode && <ToolButton onClick={() => desk.openNode!(id)} icon={<Library className="size-3.5" aria-hidden />} label="Moddalar" />}
+        {desk.openNode && <IconTool onClick={() => desk.openNode!(id)} icon={<Library className="size-4" aria-hidden />} label="Moddalar" />}
       </Toolbar>
       <div
         className={clsx(
@@ -273,7 +388,7 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
         ? "border-verdict-red bg-verdict-red-50"
         : "border-transparent bg-[#fffdf6]";
   return (
-    <div className="group relative w-[260px]">
+    <div className={clsx("group relative w-[260px]", desk.rootId === id && "desk-root")}>
       <Toolbar id={id}>
         {data.decision !== "confirmed" && desk.decide && (
           <ToolButton tone="green" disabled={busy} onClick={() => desk.decide!(id, "confirmed")} icon={<Check className="size-3.5" aria-hidden />} label="Tasdiqlaş" />
@@ -284,8 +399,8 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
         {data.decision !== "pending" && desk.decide && (
           <ToolButton disabled={busy} onClick={() => desk.decide!(id, "pending")} icon={<RotateCcw className="size-3.5" aria-hidden />} label="Bekor qiliş" />
         )}
-        <RootTool id={id} />
-        {desk.openNode && <ToolButton onClick={() => desk.openNode!(id)} icon={<FileText className="size-3.5" aria-hidden />} label="Matn" />}
+        <CommonTools id={id} />
+        {desk.openNode && <IconTool onClick={() => desk.openNode!(id)} icon={<FileText className="size-4" aria-hidden />} label="Matn" />}
       </Toolbar>
       <div
         className={clsx(
@@ -350,6 +465,8 @@ export const DeskNote = memo(function DeskNote({ id, data, selected }: NodeProps
     <div className="group relative w-[210px]">
       <Toolbar id={id}>
         <ToolButton onClick={() => setEditing(true)} icon={<StickyNote className="size-3.5" aria-hidden />} label="Tahrirlaş" />
+        <ToolButton onClick={() => desk.startLink(id)} icon={<Link2 className="size-3.5" aria-hidden />} label="Ulaş" title="Boşqa kartaga ip tortiş" />
+        <StringsTool id={id} />
         <ToolButton tone="red" onClick={() => desk.removeNote(id)} icon={<Trash2 className="size-3.5" aria-hidden />} label="Öçiriş" />
       </Toolbar>
       <div
@@ -425,8 +542,8 @@ export const deskNodeTypes = {
 
 /** Approximate card sizes, to centre cards on their layout point before they are measured. */
 export const NODE_SIZE: Record<string, { w: number; h: number }> = {
-  doc: { w: 250, h: 120 },
-  company: { w: 200, h: 200 },
+  doc: { w: 280, h: 150 },
+  company: { w: 280, h: 280 },
   law: { w: 240, h: 96 },
   clause: { w: 260, h: 118 },
   note: { w: 210, h: 96 },

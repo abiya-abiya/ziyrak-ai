@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineage, mergePositions, radialFrom, radialTree, ringRadii, sectors } from "./tree";
+import { lineage, mergePositions, radialFrom, radialTree, ringRadii, sectors, tidyTree } from "./tree";
 import type { TreeNode } from "./tree";
 
 const tree: TreeNode = {
@@ -121,5 +121,61 @@ describe("ring sizes for real cards", () => {
       const b = pos[ids[(i + 1) % ids.length]];
       expect(Math.abs(a.x - b.x) >= 260 || Math.abs(a.y - b.y) >= 118).toBe(true);
     }
+  });
+});
+
+describe("tidyTree", () => {
+  const size = () => ({ w: 100, h: 50 });
+
+  it("puts the root on top and its children one row below, side by side", () => {
+    const t: TreeNode = { id: "r", children: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+    const pos = tidyTree(t, { size });
+    expect(pos.r).toEqual({ x: 0, y: 0 });
+    expect(["a", "b", "c"].map((i) => pos[i].y)).toEqual([140, 140, 140]);
+    expect(["a", "b", "c"].map((i) => pos[i].x)).toEqual([-140, 0, 140]);
+  });
+
+  it("centres a parent over its children", () => {
+    const t: TreeNode = { id: "r", children: [{ id: "a", children: [{ id: "a1" }, { id: "a2" }] }, { id: "b" }] };
+    const pos = tidyTree(t, { size });
+    expect(pos.a.x).toBeCloseTo((pos.a1.x + pos.a2.x) / 2);
+  });
+
+  it("never lets two cards overlap", () => {
+    const t: TreeNode = {
+      id: "r",
+      children: [
+        { id: "a", children: [{ id: "a1" }, { id: "a2", children: [{ id: "x1" }, { id: "x2" }, { id: "x3" }] }] },
+        { id: "b", children: [{ id: "b1" }] },
+        { id: "c" },
+      ],
+    };
+    const pos = tidyTree(t, { size });
+    const ids = Object.keys(pos);
+    for (const i of ids)
+      for (const j of ids) {
+        if (i >= j) continue;
+        const apart = Math.abs(pos[i].x - pos[j].x) >= 100 || Math.abs(pos[i].y - pos[j].y) >= 50;
+        expect(apart, `${i} vs ${j}`).toBe(true);
+      }
+  });
+
+  it("wraps a crowd of leaves under one parent into rows", () => {
+    const t: TreeNode = { id: "r", children: Array.from({ length: 14 }, (_, i) => ({ id: `n${i}` })) };
+    const pos = tidyTree(t, { size, gridAfter: 6 });
+    const rows = new Map<number, number>();
+    for (let i = 0; i < 14; i++) rows.set(pos[`n${i}`].y, (rows.get(pos[`n${i}`].y) ?? 0) + 1);
+    expect([...rows.values()]).toEqual([6, 6, 2]);
+  });
+});
+
+describe("radialFrom remembers strings", () => {
+  it("records the string each card was reached by", () => {
+    const t = radialFrom("doc", [
+      { id: "e1", source: "doc", target: "law" },
+      { id: "e2", source: "clause", target: "law" },
+    ]);
+    expect(t.children![0]).toMatchObject({ id: "law", via: "e1" });
+    expect(t.children![0].children![0]).toMatchObject({ id: "clause", via: "e2" });
   });
 });

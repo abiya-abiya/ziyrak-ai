@@ -758,10 +758,8 @@ export function AnalysisPage() {
                 const f = clauseId && findingOf(clauseId);
                 const code = lawId?.slice(4);
                 const sid = code ? desk.sourceIds.get(code) : undefined;
-                if (!f || !code || !sid) {
-                  toast.info("Ip faqat band va qonun orasida tortiladi. Izoh bilan istalgan karta bağlanadi.");
-                  return;
-                }
+                // any other pair stays the inspector's own string on the board
+                if (!f || !code || !sid) return false;
                 const node = desk.nodes.find((n) => n.id === lawId);
                 setPicker({
                   findingId: f.id,
@@ -769,6 +767,7 @@ export function AnalysisPage() {
                   title: String((node?.data as { title?: string })?.title ?? code),
                   clause: f.clause.number ? `${f.clause.number}-band` : "Band",
                 });
+                return true;
               }}
             >
               {sourceOpen && <SourceOverlay sourceId={sourceOpen} onClose={() => setSourceOpen(null)} />}

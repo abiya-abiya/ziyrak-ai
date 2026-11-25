@@ -66,8 +66,11 @@ The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interacti
 - **Analysis:** the document is the root, the laws of its collection form the first ring (clean laws included), and the clauses that break each law form the second ring. A clause hangs under the first law it cites; further laws are joined by quiet dashed strings, labelled with the article numbers.
 - **Company:** company, then its documents, then the laws each document breaks, then the clauses. Busy laws start folded (`+N`).
 - **Decide on the board:** select a card and use its toolbar. Confirmed clauses turn green, rejected ones red; undecided ones keep their severity colour.
-- **Edit the citations:** select a string and cut it (or press Delete) to drop that law's articles from the finding, with undo in the toast. Drag from a card's yellow port to a law to add a string, then pick the article.
-- **Arrange:** drag cards, put any card in the centre ("Markazga"), fold or unfold a law, pin sticky notes and tie them to cards, filter by decision, open the full-screen desk. "Asl holga" restores the original layout. Layout and notes are kept in the browser per board; decisions and citations are saved on the server.
+- **Link any two cards:** press "Ulaş" on a card and click the other card, or drag from the yellow "+" port on its edge. A clause and a law become a citation (pick the article); any other pair is the inspector's own string on the board.
+- **Strings:** click a string or its article label to select it; the hit line is wide at any zoom. A card's "Iplar" list shows its strings, each with select and cut. Cutting a citation drops that law's articles from the finding, with undo in the toast.
+- **Rings or tree:** "Halqa" lays the board out in rings around the root, "Daraxt" as a top-down tree. "Ildiz" on any card makes it the root of either view.
+- **Arrange:** drag cards, fold or unfold a law, pin sticky notes, filter by decision. "Asl holga" restores the original layout. Layout, notes and the inspector's strings are kept in the browser per board; decisions and citations are saved on the server.
+- **Zoom and full size:** inside the page the wheel scrolls the page and Ctrl + wheel zooms; on the full-size desk the wheel zooms. The zoom bar has −, the scale (click: show all), + and the full-size toggle; keys: `+`, `-`, `0`, `F`, `Esc`. Zoomed out, cards switch to big-type faces.
 
 ## API
 
