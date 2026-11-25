@@ -7,3 +7,7 @@ data/runs/
 data/laws/raw/
 # Plan-execution scratch (ledger, briefs)
 .superpowers/
+*.egg-info/
+node_modules/
+frontend/dist/
+.pytest_cache/
