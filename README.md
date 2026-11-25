@@ -74,7 +74,7 @@ The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interacti
 - **Strings:** click a string or its article label to select it; the hit line is wide at any zoom. A card's "Iplar" list shows its strings, each with select and cut. Cutting a citation drops that law's articles from the finding, with undo in the toast.
 - **Rings or tree:** "Halqa" lays the board out in rings around the root. "Daraxt" grows a tree from the root to the right, one column per generation (the yellow arrow turns it downward, one row per generation). "Ildiz" on any card makes it the root of either view; a clause always hangs under its first cited law.
 - **Arrange:** drag cards, fold or unfold a law, pin sticky notes, filter by decision. "Asl holga" restores the original layout. Layout, notes and the inspector's strings are kept in the browser per board; decisions and citations are saved on the server.
-- **Zoom and full size:** inside the page the wheel scrolls the page and Ctrl + wheel zooms; on the full-size desk the wheel zooms. The zoom bar has −, the scale (click: show all), + and the full-size toggle; keys: `+`, `-`, `0`, `F`, `Esc`. Zoomed out, cards switch to big-type faces.
+- **Zoom and full size:** inside the page the wheel scrolls the page and Ctrl + wheel (or a pinch) zooms; on the full-size desk the wheel zooms. Wheel zoom glides softly around the pointer, about 20% per notch, and quick notches add up. The zoom bar has −, the scale (click: show all), + and the full-size toggle; keys: `+`, `-`, `0`, `F`, `Esc`. Zoomed out, cards switch to big-type faces.
 
 ## API
 

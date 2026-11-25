@@ -19,7 +19,7 @@ import type { Connection, Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
 import { ArrowDown, ArrowRight, CircleHelp, Link2, Maximize, Maximize2, Minimize, Minimize2, Minus, Network, Orbit, Plus, RotateCcw, StickyNote, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode, RefObject, WheelEvent } from "react";
+import type { ReactNode, RefObject } from "react";
 import { toast } from "sonner";
 import type { Decision } from "../../lib/types";
 import { Girih } from "../fx";
@@ -29,6 +29,7 @@ import { COLOR, deskEdgeTypes } from "./edges";
 import type { DeskEdgeData } from "./edges";
 import { NODE_SIZE, deskNodeTypes } from "./nodes";
 import { lineage, radialFrom, radialTree, ringRadii, sectors, tidyTree } from "./tree";
+import { wheelFactor, zoomAround } from "./zoom";
 import type { TreeNode } from "./tree";
 
 type DeskEdge = Edge<DeskEdgeData>;
@@ -74,20 +75,19 @@ function descendants(tree: TreeNode, id: string): string[] {
     big-type face when far, and the labels of strings in focus keep a readable size. */
 function ZoomBar({
   canvas,
-  cards,
   onFar,
   full,
   onFull,
   onZoom,
+  onFit,
 }: {
   canvas: RefObject<HTMLDivElement | null>;
-  cards: { id: string }[];
   onFar: (far: boolean) => void;
   full: boolean;
   onFull: () => void;
   onZoom: (dir: 1 | -1) => void;
+  onFit: () => void;
 }) {
-  const flow = useReactFlow();
   const { zoom } = useViewport();
   const far = zoom < FAR_ZOOM;
   // the canvas class list belongs to React, so "far" goes up as state rather than a DOM toggle
@@ -102,7 +102,7 @@ function ZoomBar({
       <button type="button" className="desk-zoom" onClick={() => onZoom(-1)} aria-label="Kiçraytiriş" title="Kiçraytiriş (−)">
         <Minus className="size-4" aria-hidden />
       </button>
-      <button type="button" className="desk-zoom w-14 text-[12.5px] font-semibold tabular-nums" onClick={() => flow.fitView({ ...fitOptions, nodes: cards })} title="Hammasini körsatiş (0)">
+      <button type="button" className="desk-zoom w-14 text-[12.5px] font-semibold tabular-nums" onClick={onFit} title="Hammasini körsatiş (0)">
         {Math.round(zoom * 100)}%
       </button>
       <button type="button" className="desk-zoom" onClick={() => onZoom(1)} aria-label="Kattalaştiriş" title="Kattalaştiriş (+)">
@@ -205,6 +205,12 @@ function DeskInner(props: DeskProps) {
   const auto = useRef(true);
   const fitPending = useRef(true);
   const boardPick = useRef<string | null>(null);
+  // the wheel's soft glide; any other camera move (buttons, keys, fit, focus) stops it first
+  const wheel = useRef<{ target: number; px: number; py: number; raf: number } | null>(null);
+  const stopGlide = () => {
+    if (wheel.current) cancelAnimationFrame(wheel.current.raf);
+    wheel.current = null;
+  };
 
   useEffect(() => {
     setStored(load(storageKey));
@@ -407,6 +413,7 @@ function DeskInner(props: DeskProps) {
     if (!ready || !fitPending.current) return;
     const t = setTimeout(() => {
       fitPending.current = false;
+      stopGlide();
       flow.fitView({ ...fitOptions, nodes: flow.getNodes().filter((n) => n.type !== "rings") });
     }, 140);
     return () => clearTimeout(t);
@@ -452,6 +459,7 @@ function DeskInner(props: DeskProps) {
     const h = n.measured?.height ?? 110;
     const z = flow.getZoom();
     auto.current = false;
+    stopGlide();
     flow.setCenter(n.position.x + w / 2, n.position.y + h / 2, { zoom: z < FAR_ZOOM ? 0.8 : z, duration: 500 });
   }, [props.focusId, flow]);
 
@@ -478,6 +486,7 @@ function DeskInner(props: DeskProps) {
       const base = zoomGoal.current && now < zoomGoal.current.until ? zoomGoal.current.z : flow.getZoom();
       const z = Math.min(1.8, Math.max(0.1, base * (dir > 0 ? 1.35 : 1 / 1.35)));
       zoomGoal.current = { z, until: now + 240 };
+      stopGlide();
       flow.zoomTo(z, { duration: 200 });
     },
     [flow],
@@ -498,7 +507,10 @@ function DeskInner(props: DeskProps) {
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "0")) {
         e.preventDefault();
-        if (e.key === "0") flow.fitView({ ...fitOptions, nodes: flow.getNodes().filter((n) => n.type !== "rings") });
+        if (e.key === "0") {
+          stopGlide();
+          flow.fitView({ ...fitOptions, nodes: flow.getNodes().filter((n) => n.type !== "rings") });
+        }
         else stepZoom(e.key === "-" ? -1 : 1);
         return;
       }
@@ -640,16 +652,51 @@ function DeskInner(props: DeskProps) {
     props.onSelectNode?.(n.id);
   };
 
-  // In the page the wheel scrolls the page; Ctrl or Cmd with the wheel (or a pinch) zooms.
-  // A short hint says so. On the full-size desk the wheel zooms directly.
-  const onWheel = (e: WheelEvent) => {
-    if (focusMode || e.ctrlKey || e.metaKey) return;
-    const el = e.target as HTMLElement;
-    if (!el.closest(".react-flow") || el.closest(".nowheel")) return;
-    setWheelHint(true);
-    window.clearTimeout(hintTimer.current);
-    hintTimer.current = window.setTimeout(() => setWheelHint(false), 1300);
-  };
+  // Wheel zoom of our own: soft (the view eases toward the target over a few frames), about 20% per
+  // mouse notch and a few percent per pinch step, around the pointer; quick notches add up. In the
+  // page the plain wheel still scrolls the page (a hint says how to zoom); Ctrl/Cmd or a pinch zooms.
+  // On the full-size desk the plain wheel zooms.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const step = () => {
+      const w = wheel.current;
+      if (!w) return;
+      const v = flow.getViewport();
+      const done = Math.abs(w.target - v.zoom) < 0.0008;
+      const z = done ? w.target : v.zoom + (w.target - v.zoom) * 0.24;
+      flow.setViewport(zoomAround(v, z, w.px, w.py));
+      if (done) wheel.current = null;
+      else w.raf = requestAnimationFrame(step);
+    };
+    const onWheel = (e: WheelEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest(".react-flow") || t.closest(".nowheel, .react-flow__minimap")) return;
+      if (!focusRef.current && !e.ctrlKey && !e.metaKey) {
+        setWheelHint(true);
+        window.clearTimeout(hintTimer.current);
+        hintTimer.current = window.setTimeout(() => setWheelHint(false), 1300);
+        return;
+      }
+      e.preventDefault();
+      auto.current = false;
+      const pane = (el.querySelector(".react-flow") ?? el).getBoundingClientRect();
+      const px = e.clientX - pane.left;
+      const py = e.clientY - pane.top;
+      const target = Math.min(1.8, Math.max(0.1, (wheel.current?.target ?? flow.getZoom()) * wheelFactor(e)));
+      if (wheel.current) Object.assign(wheel.current, { target, px, py });
+      else {
+        wheel.current = { target, px, py, raf: 0 };
+        wheel.current.raf = requestAnimationFrame(step);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      if (wheel.current) cancelAnimationFrame(wheel.current.raf);
+      wheel.current = null;
+    };
+  }, [flow]);
 
   const filters: [Filter, string, string][] = [
     ["all", "Hammasi", "bg-white"],
@@ -669,7 +716,6 @@ function DeskInner(props: DeskProps) {
           linkFrom && "desk-linking",
           focusMode ? "desk-enter fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", props.className),
         )}
-        onWheel={onWheel}
       >
         <Girih opacity={0.05} />
         <ReactFlow
@@ -711,6 +757,8 @@ function DeskInner(props: DeskProps) {
           edgeTypes={deskEdgeTypes}
           deleteKeyCode={null}
           zoomOnDoubleClick={false}
+          zoomOnScroll={false}
+          zoomOnPinch={false}
           preventScrolling={focusMode}
           minZoom={0.1}
           maxZoom={1.8}
@@ -819,7 +867,13 @@ function DeskInner(props: DeskProps) {
               </button>
             </Panel>
           )}
-          <ZoomBar canvas={wrapRef} cards={cards} onFar={setFar} full={focusMode} onFull={() => setFocus(!focusMode)} onZoom={stepZoom} />
+          <ZoomBar canvas={wrapRef} onFar={setFar} full={focusMode} onFull={() => setFocus(!focusMode)}
+            onZoom={stepZoom}
+            onFit={() => {
+              stopGlide();
+              flow.fitView({ ...fitOptions, nodes: cards });
+            }}
+          />
           <MiniMap
             pannable
             zoomable
