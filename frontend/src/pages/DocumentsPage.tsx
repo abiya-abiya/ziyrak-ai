@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { FilePlus2, Globe, Upload } from "lucide-react";
+import { FilePlus2, Globe, Search, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AddDocumentDialog } from "../components/AddDocumentDialog";
-import { Button, EmptyState, ErrorNote, PageHeader, Spinner } from "../components/ui";
+import { Button, EmptyState, ErrorNote, Input, PageHeader, Spinner } from "../components/ui";
+import { KpiRow } from "../components/widgets";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { RUN_LABEL } from "../lib/labels";
@@ -108,6 +110,19 @@ function Row({ d }: { d: DocumentRow }) {
 
 export function DocumentsPage() {
   const docs = useQuery({ queryKey: ["documents"], queryFn: api.documents, refetchInterval: 8000 });
+  const [query, setQuery] = useState("");
+  const [profile, setProfile] = useState<string>("all");
+  const profiles = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const d of docs.data ?? []) seen.set(d.profile, d.profile_title);
+    return [...seen.entries()];
+  }, [docs.data]);
+  const q = query.trim().toLowerCase();
+  const filtered = (docs.data ?? []).filter(
+    (d) =>
+      (profile === "all" || d.profile === profile) &&
+      (!q || d.company.toLowerCase().includes(q) || d.title.toLowerCase().includes(q)),
+  );
   const add = (
     <AddDocumentDialog
       trigger={
@@ -124,6 +139,36 @@ export function DocumentsPage() {
         lead="Kuzatuvdagi ofertalar, sotuvçi şartnomalari va maxfiylik siyosatlari. Hujjatni oçib, bandlarini qonun bilan soliştiring."
         actions={add}
       />
+      <KpiRow />
+      {!!docs.data?.length && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint" aria-hidden />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Kompaniya yoki hujjat nomi"
+              className="pl-9"
+              aria-label="Hujjatlarni qidiriş"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hujjat turi">
+            {[["all", "Hammasi"] as [string, string], ...profiles].map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setProfile(key)}
+                aria-pressed={profile === key}
+                className={clsx(
+                  "inline-flex h-9 items-center rounded-full px-3.5 text-[13.5px] font-medium transition-colors",
+                  profile === key ? "bg-ink text-white" : "bg-sheet text-ink-soft ring-1 ring-rule hover:text-ink",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <section className="overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet">
         {docs.isLoading ? (
           <div className="flex items-center gap-2 p-6 text-ink-soft">
@@ -141,9 +186,11 @@ export function DocumentsPage() {
           >
             Birinçi ofertani qöşing: sayt havolasini kiriting yoki PDF, DOCX faylni yuklang. Tizim uni bandlarga ajratib, har birini qonun moddalari bilan soliştiradi.
           </EmptyState>
+        ) : filtered.length === 0 ? (
+          <p className="px-6 py-10 text-[14.5px] text-ink-soft">Qidiruv böyiça hujjat topilmadi. Boşqa söz yoki hujjat turini tanlang.</p>
         ) : (
           <ul className="divide-y divide-rule">
-            {docs.data.map((d) => (
+            {filtered.map((d) => (
               <Row key={d.id} d={d} />
             ))}
           </ul>

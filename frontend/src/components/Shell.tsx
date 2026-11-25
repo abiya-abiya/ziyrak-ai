@@ -41,7 +41,7 @@ function NavItem({ to, children }: { to: string; children: ReactNode }) {
           {isActive && (
             <motion.span
               layoutId="nav-underline"
-              className="absolute inset-x-0 -bottom-px h-[3px] rounded-t-full bg-cobalt"
+              className="grad-tile absolute inset-x-0 -bottom-px h-[3px] rounded-t-full"
               transition={{ type: "spring", stiffness: 500, damping: 40 }}
             />
           )}
@@ -88,7 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="min-h-dvh">
         <header className="sticky top-0 z-30 border-b border-rule bg-sheet/95 backdrop-blur supports-[backdrop-filter]:bg-sheet/85">
           <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 sm:gap-8 sm:px-6">
-            <NavLink to="/hujjatlar" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, boş sahifa">
+            <NavLink to="/" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, boş sahifa">
               <Seal className="size-8" />
               <span className="hidden text-[17px] font-semibold tracking-[-0.01em] sm:inline">Ziyrak AI</span>
             </NavLink>
@@ -103,6 +103,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <LlmPill />
             </div>
           </div>
+          <div className="tile-stripe h-[2px] opacity-80" aria-hidden />
         </header>
         <main className="mx-auto max-w-[1480px] px-4 pb-16 pt-6 sm:px-6 sm:pt-8">{children}</main>
       </div>

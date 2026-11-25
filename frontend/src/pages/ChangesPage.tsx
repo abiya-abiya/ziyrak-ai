@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { ProgressRing } from "../components/fx";
 import { Button, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea } from "../components/ui";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
@@ -40,10 +41,19 @@ function NoticeBanner({ to }: { to: Version }) {
       )}
       role={ok ? undefined : "alert"}
     >
-      <div className={clsx("flex shrink-0 flex-col items-center leading-none", ok ? "text-turquoise" : "text-carmine")}>
-        <span className="text-[34px] font-semibold">{days}</span>
-        <span className="mt-1 text-[12px] font-medium">kun</span>
-      </div>
+      <ProgressRing
+        value={Math.max(0, days ?? 0)}
+        max={15}
+        size={76}
+        stroke={8}
+        tone={ok ? "turquoise" : "carmine"}
+        className={clsx("shrink-0", ok ? "text-turquoise" : "text-carmine")}
+      >
+        <span className="text-center leading-none">
+          <span className="block text-[24px] font-semibold">{days}</span>
+          <span className="text-[11px] font-medium">kun</span>
+        </span>
+      </ProgressRing>
       <div className="text-[14.5px]">
         <p className={clsx("font-semibold", ok ? "text-turquoise" : "text-carmine")}>
           {ok ? "15 kunlik ogohlantiriş muddati bajarilgan" : "15 kunlik ogohlantiriş muddati buzilgan"}

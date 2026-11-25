@@ -118,6 +118,176 @@
   }
 }
 
+/* ------------------------------------------------------------------ effects */
+
+@theme {
+  --color-night: #0a1430;
+  --color-night-2: #10204b;
+  --color-glow-turquoise: #22b8ad;
+  --color-saffron-deep: #f2b631;
+}
+
+@layer components {
+  /* Samarkand ribbon: the tile colours as one thin line. */
+  .tile-stripe {
+    background: linear-gradient(90deg, #1f3f8f 0%, #2a52b0 30%, #0b7f7a 55%, #22b8ad 70%, #ffd86b 88%, #f2b631 100%);
+  }
+  .grad-tile {
+    background-image: linear-gradient(135deg, #1f3f8f 0%, #2a52b0 45%, #0b7f7a 100%);
+  }
+  .grad-text {
+    background-image: linear-gradient(100deg, #ffffff 10%, #cfe0ff 45%, #9ff0e6 75%, #ffe29a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .glass {
+    background: rgb(255 255 255 / 0.06);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+  }
+  .grad-border {
+    position: relative;
+    isolation: isolate;
+  }
+  .grad-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(140deg, rgb(42 82 176 / 0.55), rgb(11 127 122 / 0.25) 40%, rgb(255 216 107 / 0.55));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .spotlight {
+    position: relative;
+    --mx: 50%;
+    --my: 50%;
+  }
+  .spotlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(420px circle at var(--mx) var(--my), rgb(42 82 176 / 0.1), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .spotlight:hover::after {
+    opacity: 1;
+  }
+  /* The marker draws itself like a brush when a clause gets selected. */
+  .marker-draw {
+    animation: brush-draw 0.7s cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+  .aurora-blob {
+    position: absolute;
+    width: 46vmax;
+    height: 46vmax;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+  .aurora-a {
+    background: radial-gradient(circle, #2a52b0 0%, transparent 65%);
+    top: -18vmax;
+    left: -10vmax;
+    animation: drift-a 22s ease-in-out infinite alternate;
+  }
+  .aurora-b {
+    background: radial-gradient(circle, #0b7f7a 0%, transparent 65%);
+    bottom: -22vmax;
+    right: -8vmax;
+    animation: drift-b 26s ease-in-out infinite alternate;
+  }
+  .aurora-c {
+    background: radial-gradient(circle, rgb(255 216 107 / 0.7) 0%, transparent 60%);
+    width: 30vmax;
+    height: 30vmax;
+    top: 30%;
+    right: 22%;
+    opacity: 0.22;
+    animation: drift-c 30s ease-in-out infinite alternate;
+  }
+  .marquee {
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .marquee-track {
+    animation: marquee linear infinite;
+  }
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
+  .scan-beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 90px;
+    background: linear-gradient(180deg, transparent, rgb(34 184 173 / 0.14) 45%, rgb(34 184 173 / 0.35) 50%, transparent 52%);
+    animation: scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    pointer-events: none;
+  }
+  .btn-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 0.8s ease;
+  }
+  .btn-shine:hover::after {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes brush-draw {
+  from {
+    background-size: 0% 68%;
+  }
+  to {
+    background-size: 100% 68%;
+  }
+}
+@keyframes drift-a {
+  to {
+    transform: translate(14vmax, 8vmax) scale(1.15);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate(-12vmax, -6vmax) scale(1.1);
+  }
+}
+@keyframes drift-c {
+  to {
+    transform: translate(-10vmax, 6vmax) scale(1.25);
+  }
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes scan {
+  0% {
+    top: -90px;
+  }
+  100% {
+    top: 100%;
+  }
+}
+
 @keyframes fade {
   from {
     opacity: 0;

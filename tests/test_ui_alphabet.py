@@ -39,13 +39,17 @@ def _fragments(text: str):
 def test_ui_text_uses_2026_alphabet():
     problems = []
     for path in sorted(SRC.rglob("*.ts*")):
-        if path.name.endswith(".test.ts"):
+        # samples.ts holds deliberate old-alphabet examples (the converter demo)
+        if path.name.endswith(".test.ts") or path.name == "samples.ts":
             continue
         text = path.read_text(encoding="utf-8")
         for frag in _fragments(text):
             if BAD_CHARS.search(frag):
                 problems.append(f"{path.name}: bad character in {frag.strip()!r}")
             for word in re.findall(r"[\wʼʻ'‘’`]+", frag):
+                if re.search(r"[A-Za-zÖöĞğŞşÇç]", word) and re.search(r"[Ѐ-ӿ]", word):
+                    problems.append(f"{path.name}: {word!r} mixes Latin and Cyrillic letters")
+                    continue
                 if word in KEEP or not re.search(r"[a-z]", word):
                     continue
                 if to_new(word) != word:

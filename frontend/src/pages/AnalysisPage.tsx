@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, ExternalLink, FileSearch, MessageSquarePlus, Play, RotateCcw, X } from "lucide-react";
+import { Check, ExternalLink, FileSearch, Keyboard, MessageSquarePlus, Play, RotateCcw, X } from "lucide-react";
+import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { ProgressRing } from "../components/fx";
 import { LawCitation, SeverityBadge, Stamp } from "../components/review";
 import { Button, EmptyState, ErrorNote, Progress, Select, Spinner, Textarea } from "../components/ui";
 import { api } from "../lib/api";
 import { formatDate, formatDateTime, sortFindings } from "../lib/format";
 import { splitByQuote } from "../lib/highlight";
 import { RUN_LABEL, SEVERITY_LABEL, SEVERITY_TONE } from "../lib/labels";
+import { nextPending } from "../lib/review";
 import { useSelection } from "../lib/selection";
 import type { Clause, Decision, Finding, Severity, Version } from "../lib/types";
 
@@ -70,9 +73,16 @@ function Summary({ findings, version }: { findings: Finding[]; version: Version 
   const cost = version.run_info?.cost_usd;
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-rule pt-4 text-[14px]">
-      <div className="flex items-baseline gap-2">
-        <span className="text-[22px] font-semibold">{unfair.length}</span>
-        <span className="text-ink-soft">adolatsiz band</span>
+      <div className="flex items-center gap-3">
+        <ProgressRing value={confirmed + rejected} max={unfair.length} size={46} stroke={5} className="text-cobalt">
+          <span className="text-[11.5px] font-semibold">
+            {unfair.length ? Math.round(((confirmed + rejected) / unfair.length) * 100) : 0}%
+          </span>
+        </ProgressRing>
+        <div className="flex items-baseline gap-2">
+          <span className="text-[22px] font-semibold">{unfair.length}</span>
+          <span className="text-ink-soft">adolatsiz band</span>
+        </div>
       </div>
       <div className="flex items-center gap-4">
         {(["high", "medium", "low"] as const).map((s) => (
@@ -136,7 +146,15 @@ function ClauseBlock({
         <Check className="absolute -left-1 top-2.5 size-3.5 text-turquoise" aria-label="Tasdiqlangan" />
       )}
       <p className="doc-text whitespace-pre-line">
-        {parts.map((p, i) => (p.mark ? <mark key={i} className="marker text-inherit">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+        {parts.map((p, i) =>
+          p.mark ? (
+            <mark key={`${i}-${selected}`} className={clsx("marker text-inherit", selected && "marker-draw")}>
+              {p.text}
+            </mark>
+          ) : (
+            <span key={i}>{p.text}</span>
+          ),
+        )}
       </p>
     </div>
   );
@@ -148,12 +166,14 @@ function Reader({
   selectedId,
   onSelect,
   loading,
+  running,
 }: {
   clauses: Clause[];
   byClause: Map<string, Finding>;
   selectedId: number | null;
   onSelect: (f: Finding) => void;
   loading: boolean;
+  running: boolean;
 }) {
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const flaggedCount = clauses.filter((c) => byClause.get(c.id)?.unfair).length;
@@ -184,7 +204,8 @@ function Reader({
           ))}
         </div>
       </div>
-      <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet px-4 py-6 shadow-[0_1px_0_rgb(22_33_59/0.04)] sm:px-8 sm:py-9">
+      <div className="relative overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet px-4 py-6 shadow-[0_1px_0_rgb(22_33_59/0.04)] sm:px-8 sm:py-9">
+        {running && <div className="scan-beam" aria-hidden />}
         {loading ? (
           <div className="flex items-center gap-2 text-ink-soft">
             <Spinner /> Matn yuklanmoqda
@@ -224,7 +245,11 @@ function FindingItem({
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(f.note);
   return (
-    <li
+    <motion.li
+      layout="position"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       id={`finding-${f.id}`}
       className={clsx(
         "relative scroll-mt-4 px-5 py-5 transition-colors",
@@ -292,7 +317,7 @@ function FindingItem({
           <Stamp decision={f.decision} date={f.reviewed_at} />
         </div>
       )}
-    </li>
+    </motion.li>
   );
 }
 
@@ -325,9 +350,44 @@ function FindingsPanel({
       qc.invalidateQueries({ queryKey: ["version", versionId] });
       qc.invalidateQueries({ queryKey: ["documents"] });
       qc.invalidateQueries({ queryKey: ["stats"] });
+      if (updated.decision !== "pending") {
+        // move on to the next open finding so review flows without scrolling
+        const list = unfair.map((f) => (f.id === updated.id ? updated : f));
+        const next = nextPending(list, updated.id);
+        const target = list.find((f) => f.id === next);
+        if (target) {
+          setTimeout(() => {
+            onSelect(target);
+            scrollToId(`finding-${target.id}`, "nearest");
+          }, 650);
+        }
+      }
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Qaror saqlanmadi"),
   });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || el?.closest("input, textarea, select, [contenteditable=true]")) return;
+      const key = e.key.toLowerCase();
+      const idx = shown.findIndex((f) => f.id === selectedId);
+      if (key === "j" || key === "k") {
+        if (!shown.length) return;
+        const nextIdx = idx < 0 ? 0 : (idx + (key === "j" ? 1 : -1) + shown.length) % shown.length;
+        const f = shown[nextIdx];
+        onSelect(f);
+        scrollToId(`finding-${f.id}`, "nearest");
+        e.preventDefault();
+      } else if ((key === "t" || key === "r") && idx >= 0 && !review.isPending) {
+        const f = shown[idx];
+        if (f.decision === "pending") review.mutate({ id: f.id, decision: key === "t" ? "confirmed" : "rejected", note: "" });
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shown, selectedId, onSelect, review]);
   const chips: [Filter, string, number][] = [
     ["all", "Hammasi", unfair.length],
     ["high", "Yuqori", unfair.filter((f) => f.severity === "high").length],
@@ -342,7 +402,7 @@ function FindingsPanel({
         {fair > 0 && <span className="text-[13px] text-ink-faint tnum">yana {fair} band adolatli deb topildi</span>}
       </div>
       <div className="overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet">
-        <div className="flex flex-wrap gap-1.5 border-b border-rule px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-rule px-4 py-3">
           {chips.map(([key, label, n]) => (
             <button
               key={key}
@@ -358,7 +418,18 @@ function FindingsPanel({
             </button>
           ))}
         </div>
-        <div className="scroll-thin max-h-none overflow-y-auto lg:max-h-[calc(100dvh-190px)]">
+        {unfair.length > 0 && (
+          <p className="flex items-center gap-2 border-b border-rule bg-porcelain/50 px-4 py-2 text-[12.5px] text-ink-faint">
+            <Keyboard className="size-3.5" aria-hidden />
+            <span>
+              <kbd className="rounded border border-rule-strong bg-sheet px-1 font-sans text-[11.5px] text-ink">J</kbd>{" "}
+              <kbd className="rounded border border-rule-strong bg-sheet px-1 font-sans text-[11.5px] text-ink">K</kbd> keyingi va oldingi,{" "}
+              <kbd className="rounded border border-rule-strong bg-sheet px-1 font-sans text-[11.5px] text-ink">T</kbd> tasdiqlaş,{" "}
+              <kbd className="rounded border border-rule-strong bg-sheet px-1 font-sans text-[11.5px] text-ink">R</kbd> rad etiş
+            </span>
+          </p>
+        )}
+        <div className="scroll-thin max-h-none overflow-y-auto lg:max-h-[calc(100dvh-230px)]">
           {unfair.length === 0 ? (
             <EmptyState
               icon={<FileSearch className="size-6" />}
@@ -579,6 +650,7 @@ export function AnalysisPage() {
             selectedId={selectedId}
             onSelect={pickClause}
             loading={clauses.isLoading}
+            running={running}
           />
         </div>
         <div className="order-1 lg:order-2">

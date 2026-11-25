@@ -126,3 +126,22 @@ def test_stats_count_only_latest_version_of_each_document(api):
     # the same unfair clause exists in both versions; it is counted once
     assert stats["by_category"] == {"C1_unilateral_change": 1}
     assert stats["totals"]["unfair"] == 1
+
+
+def test_stats_count_notice_violations(api):
+    first = _upload(api).json()
+    late = api.post(
+        f"/api/documents/{first['doc_id']}/versions",
+        {"text": "1. Yangi tahrir.", "effective_date": "2000-01-05"},
+        format="json",
+    )
+    assert late.status_code == 201
+    # a document's first edition is not a change, so its date never counts
+    with open(FIX / "offer_numbered.txt", "rb") as fh:
+        api.post(
+            "/api/documents",
+            {"company": "B", "title": "C", "profile": "consumer_offer", "file": fh, "effective_date": "2000-01-01"},
+            format="multipart",
+        )
+    stats = api.get("/api/stats").json()
+    assert stats["totals"]["notice_violations"] == 1

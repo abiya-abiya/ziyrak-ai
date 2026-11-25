@@ -2,7 +2,9 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState } from "react";
+import { AnimatedNumber } from "../components/fx";
 import { EmptyState, ErrorNote, PageHeader, Spinner } from "../components/ui";
+import { motion } from "motion/react";
 import { api } from "../lib/api";
 import { formatDate, percent } from "../lib/format";
 import { SEVERITY_LABEL, SEVERITY_TONE } from "../lib/labels";
@@ -31,9 +33,12 @@ function BarList({ rows, total }: { rows: { label: string; value: number }[]; to
               <span className="truncate text-[14px] text-ink">{r.label}</span>
               <span className="text-[14px] font-semibold tnum">{r.value}</span>
               <div className="col-span-2 h-2.5 rounded-r-[4px] bg-porcelain">
-                <div
-                  className="h-full rounded-r-[4px] bg-cobalt transition-[width,filter] duration-500 group-hover:brightness-125"
-                  style={{ width: `${(r.value / max) * 100}%` }}
+                <motion.div
+                  className="grad-tile h-full rounded-r-[4px] transition-[filter] duration-300 group-hover:brightness-125"
+                  initial={{ width: 0 }}
+                  whileInView={{ width: `${(r.value / max) * 100}%` }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
                 />
               </div>
             </li>
@@ -261,7 +266,10 @@ export function StatsPage() {
         ].map(([label, n], i) => (
           <div key={label as string} className={clsx("px-6 py-5", i < 2 && "border-b border-rule md:border-b-0")}>
             <p className="text-[13.5px] text-ink-soft">{label}</p>
-            <p className={clsx("mt-1 text-[32px] font-semibold leading-none", i === 3 && "text-carmine")}>{n as number}</p>
+            <AnimatedNumber
+              value={n as number}
+              className={clsx("mt-1 block text-[32px] font-semibold leading-none", i === 3 && "text-carmine")}
+            />
           </div>
         ))}
       </section>

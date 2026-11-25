@@ -378,6 +378,24 @@ def _latest_version_ids() -> list[int]:
     )
 
 
+def _notice_violations() -> int:
+    """Changed editions announced less than 15 days before they take effect.
+
+    The first edition of a document is not a change, so it never counts.
+    """
+    count = 0
+    seen: set[int] = set()
+    rows = m.Version.objects.order_by("document_id", "fetched_at", "id").values_list(
+        "document_id", "fetched_at", "effective_date"
+    )
+    for doc_id, fetched, eff in rows:
+        first = doc_id not in seen
+        seen.add(doc_id)
+        if not first and eff is not None and check_notice(fetched.date(), eff)["ok"] is False:
+            count += 1
+    return count
+
+
 class StatsView(APIView):
     def get(self, request):
         latest = _latest_version_ids()
@@ -402,6 +420,7 @@ class StatsView(APIView):
                     "versions": m.Version.objects.count(),
                     "clauses": m.Clause.objects.filter(version_id__in=latest).count(),
                     "unfair": unfair.count(),
+                    "notice_violations": _notice_violations(),
                 },
                 "by_category": by_cat,
                 "by_company": by_company,

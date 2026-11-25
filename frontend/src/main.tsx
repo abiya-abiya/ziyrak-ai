@@ -5,7 +5,7 @@ import "./index.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Shell } from "./components/Shell";
 import { SelectionProvider } from "./lib/selection";
@@ -13,6 +13,7 @@ import { AnalysisPage } from "./pages/AnalysisPage";
 import { ChangesPage } from "./pages/ChangesPage";
 import { DirectivePage } from "./pages/DirectivePage";
 import { DocumentsPage } from "./pages/DocumentsPage";
+import { LandingPage } from "./pages/LandingPage";
 import { StatsPage } from "./pages/StatsPage";
 
 const queryClient = new QueryClient({
@@ -24,9 +25,15 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <SelectionProvider>
         <BrowserRouter>
-          <Shell>
-            <Routes>
-              <Route path="/" element={<Navigate to="/hujjatlar" replace />} />
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route
+              element={
+                <Shell>
+                  <Outlet />
+                </Shell>
+              }
+            >
               <Route path="/hujjatlar" element={<DocumentsPage />} />
               <Route path="/tahlil" element={<AnalysisPage />} />
               <Route path="/tahlil/:versionId" element={<AnalysisPage />} />
@@ -35,9 +42,9 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/korsatma" element={<DirectivePage />} />
               <Route path="/korsatma/:versionId" element={<DirectivePage />} />
               <Route path="/statistika" element={<StatsPage />} />
-              <Route path="*" element={<Navigate to="/hujjatlar" replace />} />
-            </Routes>
-          </Shell>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </BrowserRouter>
       </SelectionProvider>
       <Toaster

@@ -113,7 +113,7 @@ export interface BenchRow {
 }
 
 export interface Stats {
-  totals: { documents: number; versions: number; clauses: number; unfair: number };
+  totals: { documents: number; versions: number; clauses: number; unfair: number; notice_violations?: number };
   by_category: Record<string, number>;
   by_company: Record<string, number>;
   by_severity: Partial<Record<Severity, number>>;
