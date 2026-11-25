@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import type { Decision } from "../../lib/types";
 import { Girih } from "../fx";
 import { DeskContext } from "./context";
-import type { DeskActions, DeskString } from "./context";
+import type { CutAt, DeskActions, DeskString } from "./context";
 import { COLOR, deskEdgeTypes } from "./edges";
 import type { DeskEdgeData } from "./edges";
 import { NODE_SIZE, deskNodeTypes } from "./nodes";
@@ -197,6 +197,7 @@ function DeskInner(props: DeskProps) {
   const [help, setHelp] = useState(false);
   const [far, setFar] = useState(false);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
+  const [cutAt, setCutAt] = useState<CutAt | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
   // camera rules: fit by itself only until the inspector moves the view; then only on request
   const auto = useRef(true);
@@ -510,7 +511,13 @@ function DeskInner(props: DeskProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [edges, cutEdge, focusMode, setFocus, help, linkFrom, flow, stepZoom]);
 
+  const centreInFlow = () => {
+    const box = wrapRef.current?.getBoundingClientRect();
+    return box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
+  };
   const selectEdge = (edgeId: string) => {
+    const c = centreInFlow();
+    setCutAt({ edgeId, cx: c.x, cy: c.y });
     setSelected(null);
     setEdges((es) => es.map((e) => (!!e.selected === (e.id === edgeId) ? e : { ...e, selected: e.id === edgeId })));
     setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
@@ -532,6 +539,7 @@ function DeskInner(props: DeskProps) {
     selectedId: selected,
     mode,
     linkFrom,
+    cutAt,
     startLink: (id) => {
       setSelected(null);
       setLinkFrom(id);
@@ -677,7 +685,13 @@ function DeskInner(props: DeskProps) {
             } else save({ ...stored, positions: { ...stored.positions, [n.id]: n.position } });
           }}
           onNodeClick={onNodeClick}
-          onEdgeClick={() => setSelected(null)}
+          onEdgeClick={(e, edge) => {
+            // the scissors open next to the point the inspector clicked
+            const p = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            const c = centreInFlow();
+            setCutAt({ edgeId: edge.id, x: p.x, y: p.y, cx: c.x, cy: c.y });
+            setSelected(null);
+          }}
           onPaneClick={() => {
             setLinkFrom(null);
             setHelp(false);

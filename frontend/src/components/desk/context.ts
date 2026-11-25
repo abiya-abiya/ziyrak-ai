@@ -12,6 +12,16 @@ export interface DeskString {
   cuttable: boolean;
 }
 
+/** Where the inspector picked a string: the click point (flow units) when it was a click on the
+    line, and the middle of the view, so the scissors open toward free space. */
+export interface CutAt {
+  edgeId: string;
+  x?: number;
+  y?: number;
+  cx: number;
+  cy: number;
+}
+
 /** Actions the desk offers to its nodes and edges (toolbars, cut buttons, notes). */
 export interface DeskActions {
   rootId: string;
@@ -19,6 +29,7 @@ export interface DeskActions {
   mode: "radial" | "tree";
   /** card a new string starts from while the inspector picks its other end */
   linkFrom: string | null;
+  cutAt: CutAt | null;
   collapsed: Set<string>;
   hiddenCount: Record<string, number>;
   busy: Set<string>;
