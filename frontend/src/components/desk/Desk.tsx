@@ -13,13 +13,12 @@ import {
   useNodesInitialized,
   useNodesState,
   useReactFlow,
-  useViewport,
 } from "@xyflow/react";
 import type { Connection, Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
-import { ArrowDown, ArrowRight, CircleHelp, Link2, Maximize, Maximize2, Minimize, Minimize2, Minus, Network, Orbit, Plus, RotateCcw, StickyNote, X } from "lucide-react";
+import { ArrowDown, ArrowRight, CircleHelp, Link2, Maximize2, Minimize2, Network, Orbit, RotateCcw, StickyNote, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { Decision } from "../../lib/types";
 import { Girih } from "../fx";
@@ -29,13 +28,11 @@ import { COLOR, deskEdgeTypes } from "./edges";
 import type { DeskEdgeData } from "./edges";
 import { NODE_SIZE, deskNodeTypes } from "./nodes";
 import { lineage, radialFrom, radialTree, ringRadii, sectors, tidyTree } from "./tree";
-import { wheelFactor, zoomAround } from "./zoom";
+import { FAR_ZOOM, WheelHint, ZoomBar, useFullSize, useSoftWheel, useZoomSteps } from "../flow/camera";
 import type { TreeNode } from "./tree";
 
 type DeskEdge = Edge<DeskEdgeData>;
 const fitOptions = { padding: "8%", maxZoom: 1, duration: 450 } as const;
-/** Below this zoom the cards switch to their big-type face (semantic zoom). */
-const FAR_ZOOM = 0.55;
 type Filter = "all" | "pending" | "confirmed" | "rejected";
 
 interface Stored {
@@ -69,51 +66,6 @@ function descendants(tree: TreeNode, id: string): string[] {
   const walk = (n: TreeNode) => n.children?.forEach((c) => (out.push(c.id), walk(c)));
   if (start) walk(start);
   return out;
-}
-
-/** Zoom controls with the current scale. It also tells the canvas its zoom: cards switch to their
-    big-type face when far, and the labels of strings in focus keep a readable size. */
-function ZoomBar({
-  canvas,
-  onFar,
-  full,
-  onFull,
-  onZoom,
-  onFit,
-}: {
-  canvas: RefObject<HTMLDivElement | null>;
-  onFar: (far: boolean) => void;
-  full: boolean;
-  onFull: () => void;
-  onZoom: (dir: 1 | -1) => void;
-  onFit: () => void;
-}) {
-  const { zoom } = useViewport();
-  const far = zoom < FAR_ZOOM;
-  // the canvas class list belongs to React, so "far" goes up as state rather than a DOM toggle
-  useEffect(() => {
-    onFar(far);
-  }, [far, onFar]);
-  useEffect(() => {
-    canvas.current?.style.setProperty("--desk-zoom", String(zoom));
-  }, [zoom, canvas]);
-  return (
-    <Panel position="bottom-left" className="!m-3 flex items-center gap-0.5 rounded-full bg-night/85 p-1 text-white ring-1 ring-white/15 backdrop-blur">
-      <button type="button" className="desk-zoom" onClick={() => onZoom(-1)} aria-label="Kiçraytiriş" title="Kiçraytiriş (−)">
-        <Minus className="size-4" aria-hidden />
-      </button>
-      <button type="button" className="desk-zoom w-14 text-[12.5px] font-semibold tabular-nums" onClick={onFit} title="Hammasini körsatiş (0)">
-        {Math.round(zoom * 100)}%
-      </button>
-      <button type="button" className="desk-zoom" onClick={() => onZoom(1)} aria-label="Kattalaştiriş" title="Kattalaştiriş (+)">
-        <Plus className="size-4" aria-hidden />
-      </button>
-      <span className="mx-1 h-5 w-px bg-white/20" aria-hidden />
-      <button type="button" className="desk-zoom desk-zoom-full" onClick={onFull} aria-label={full ? "Kiçraytiriş" : "Butun ekran"} title={full ? "Kiçraytiriş (Esc)" : "Butun ekran (F)"}>
-        {full ? <Minimize className="size-[18px]" aria-hidden /> : <Maximize className="size-[18px]" aria-hidden />}
-      </button>
-    </Panel>
-  );
 }
 
 const STRINGS: [string, string, boolean][] = [
@@ -191,32 +143,31 @@ function DeskInner(props: DeskProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [stored, setStored] = useState<Stored>(() => load(storageKey));
   const [filter, setFilter] = useState<Filter>("all");
-  const [focusMode, setFocusMode] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [animating, setAnimating] = useState(false);
   const [fitToken, setFitToken] = useState(0);
-  const [wheelHint, setWheelHint] = useState(false);
   const [help, setHelp] = useState(false);
   const [far, setFar] = useState(false);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const [cutAt, setCutAt] = useState<CutAt | null>(null);
-  const hintTimer = useRef<number | undefined>(undefined);
   // camera rules: fit by itself only until the inspector moves the view; then only on request
   const auto = useRef(true);
   const fitPending = useRef(true);
   const boardPick = useRef<string | null>(null);
-  // the wheel's soft glide; any other camera move (buttons, keys, fit, focus) stops it first
-  const wheel = useRef<{ target: number; px: number; py: number; raf: number } | null>(null);
-  const stopGlide = () => {
-    if (wheel.current) cancelAnimationFrame(wheel.current.raf);
-    wheel.current = null;
-  };
+  // full size (F and Esc are handled below with the desk's other keys) and the soft wheel zoom;
+  // any other camera move stops a running wheel glide first
+  const { full: focusMode, fullRef: focusRef, setFull: setFocus } = useFullSize({ onChange: () => setFitToken((t) => t + 1) });
+  const { stopGlide, hint: wheelHint } = useSoftWheel(wrapRef, {
+    free: () => focusRef.current,
+    onUser: () => {
+      auto.current = false;
+    },
+  });
 
   useEffect(() => {
     setStored(load(storageKey));
     auto.current = true;
   }, [storageKey]);
-  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
   const save = useCallback(
     (next: Stored) => {
       setStored(next);
@@ -419,34 +370,6 @@ function DeskInner(props: DeskProps) {
     return () => clearTimeout(t);
   }, [ready, root, fitToken, storageKey, idsKey, flow]);
 
-  // full-screen desk: lock the page behind it and refit to the new size
-  useEffect(() => {
-    if (!focusMode) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [focusMode]);
-  // full size: the browser's full screen when allowed (the page goes too, so dialogs and toasts stay
-  // visible), and the fixed overlay either way
-  const focusRef = useRef(focusMode);
-  focusRef.current = focusMode;
-  const setFocus = useCallback((on: boolean) => {
-    setFocusMode(on);
-    setFitToken((t) => t + 1);
-    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(() => undefined);
-    if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    const onChange = () => {
-      if (!document.fullscreenElement && focusRef.current) setFocusMode(false);
-      setFitToken((t) => t + 1);
-    };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
   // a card picked outside the board (findings list, J/K keys) is brought into view; one picked on
   // the board is already in view, so the camera stays put
   useEffect(() => {
@@ -477,20 +400,7 @@ function DeskInner(props: DeskProps) {
     [stored, save, allEdges, props],
   );
 
-  // Zoom steps add up: a quick second click starts from where the first one is heading, not from
-  // the middle of its animation, and each step is a clear 35%.
-  const zoomGoal = useRef<{ z: number; until: number } | null>(null);
-  const stepZoom = useCallback(
-    (dir: 1 | -1) => {
-      const now = performance.now();
-      const base = zoomGoal.current && now < zoomGoal.current.until ? zoomGoal.current.z : flow.getZoom();
-      const z = Math.min(1.8, Math.max(0.1, base * (dir > 0 ? 1.35 : 1 / 1.35)));
-      zoomGoal.current = { z, until: now + 240 };
-      stopGlide();
-      flow.zoomTo(z, { duration: 200 });
-    },
-    [flow],
-  );
+  const stepZoom = useZoomSteps(stopGlide);
 
   // Delete / Backspace cuts the selected string
   useEffect(() => {
@@ -651,52 +561,6 @@ function DeskInner(props: DeskProps) {
     setSelected(n.id);
     props.onSelectNode?.(n.id);
   };
-
-  // Wheel zoom of our own: soft (the view eases toward the target over a few frames), about 20% per
-  // mouse notch and a few percent per pinch step, around the pointer; quick notches add up. In the
-  // page the plain wheel still scrolls the page (a hint says how to zoom); Ctrl/Cmd or a pinch zooms.
-  // On the full-size desk the plain wheel zooms.
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const step = () => {
-      const w = wheel.current;
-      if (!w) return;
-      const v = flow.getViewport();
-      const done = Math.abs(w.target - v.zoom) < 0.0008;
-      const z = done ? w.target : v.zoom + (w.target - v.zoom) * 0.24;
-      flow.setViewport(zoomAround(v, z, w.px, w.py));
-      if (done) wheel.current = null;
-      else w.raf = requestAnimationFrame(step);
-    };
-    const onWheel = (e: WheelEvent) => {
-      const t = e.target as HTMLElement;
-      if (!t.closest(".react-flow") || t.closest(".nowheel, .react-flow__minimap")) return;
-      if (!focusRef.current && !e.ctrlKey && !e.metaKey) {
-        setWheelHint(true);
-        window.clearTimeout(hintTimer.current);
-        hintTimer.current = window.setTimeout(() => setWheelHint(false), 1300);
-        return;
-      }
-      e.preventDefault();
-      auto.current = false;
-      const pane = (el.querySelector(".react-flow") ?? el).getBoundingClientRect();
-      const px = e.clientX - pane.left;
-      const py = e.clientY - pane.top;
-      const target = Math.min(1.8, Math.max(0.1, (wheel.current?.target ?? flow.getZoom()) * wheelFactor(e)));
-      if (wheel.current) Object.assign(wheel.current, { target, px, py });
-      else {
-        wheel.current = { target, px, py, raf: 0 };
-        wheel.current.raf = requestAnimationFrame(step);
-      }
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      if (wheel.current) cancelAnimationFrame(wheel.current.raf);
-      wheel.current = null;
-    };
-  }, [flow]);
 
   const filters: [Filter, string, string][] = [
     ["all", "Hammasi", "bg-white"],
@@ -901,17 +765,7 @@ function DeskInner(props: DeskProps) {
             maskStrokeWidth={3}
           />
         </ReactFlow>
-        <div
-          className={clsx(
-            "pointer-events-none absolute inset-0 z-[6] grid place-items-center bg-night/30 transition-opacity duration-300",
-            wheelHint ? "opacity-100" : "opacity-0",
-          )}
-          aria-hidden
-        >
-          <p className="rounded-full bg-night/90 px-4 py-2 text-[13.5px] font-semibold text-white ring-1 ring-white/20">
-            Kattalaştiriş: Ctrl + ğildirak, +/− tugmalari yoki «Iş stoli»
-          </p>
-        </div>
+        <WheelHint show={wheelHint} />
         {props.children}
       </div>
     </DeskContext.Provider>
