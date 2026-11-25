@@ -83,7 +83,10 @@ export function DirectivePage() {
             Özbekiston Respublikasi Raqobatni rivojlantiriş va isteʼmolçilar huquqlarini himoya qiliş qömitasi
           </p>
           <h2 className="mt-6 text-center text-[26px] font-semibold">Körsatma (loyiha)</h2>
-          <p className="mt-2 text-right text-[14px] text-ink-soft">Sana: {formatDate(new Date().toISOString())}    Raqam: ____</p>
+          <p className="mt-2 flex justify-end gap-8 text-[14px] text-ink-soft">
+            <span>Sana: {formatDate(new Date().toISOString())}</span>
+            <span>Raqam: ____</span>
+          </p>
 
           <h3 className="mt-8 font-sans text-[15px] font-semibold">1. Tekşirilgan hujjat</h3>
           <dl className="mt-2 grid grid-cols-[150px_1fr] gap-x-4 gap-y-1 text-[15px]">
@@ -141,7 +144,10 @@ export function DirectivePage() {
           <p className="mt-1 text-[15px] text-ink-soft">
             Asos: «Raqobat töğrisida»gi Qonunning 39-moddasi (vakolatli davlat organining körsatmasini ijro etiş).
           </p>
-          <p className="mt-10 text-[15px]">Inspektor: ______________________    Imzo: __________</p>
+          <p className="mt-10 flex flex-wrap gap-x-10 gap-y-2 text-[15px]">
+            <span>Inspektor: ______________________</span>
+            <span>Imzo: __________</span>
+          </p>
           <p className="mt-6 text-[12.5px] italic text-cobalt">
             Ziyrak AI tomonidan tayyorlangan loyiha. Yakuniy qaror inspektor tomonidan qabul qilinadi.
           </p>

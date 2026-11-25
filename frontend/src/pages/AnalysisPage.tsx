@@ -71,7 +71,7 @@ function Summary({ findings, version }: { findings: Finding[]; version: Version 
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-rule pt-4 text-[14px]">
       <div className="flex items-baseline gap-2">
-        <span className="text-[22px] font-semibold tnum">{unfair.length}</span>
+        <span className="text-[22px] font-semibold">{unfair.length}</span>
         <span className="text-ink-soft">adolatsiz band</span>
       </div>
       <div className="flex items-center gap-4">
@@ -233,19 +233,14 @@ function FindingItem({
       )}
     >
       <button type="button" onClick={onSelect} className="block w-full text-left">
-        <div className="flex items-start justify-between gap-3 pr-24">
-          <div className="flex flex-wrap items-center gap-2">
-            <SeverityBadge severity={f.severity} />
-            <span className="text-[14.5px] font-semibold leading-snug">{f.category_label}</span>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SeverityBadge severity={f.severity} />
+          <span className="text-[14.5px] font-semibold leading-snug">{f.category_label}</span>
         </div>
         <blockquote className="mt-3 border-l-2 border-saffron pl-3 font-serif text-[14.5px] leading-[1.6] text-ink">
           {f.clause.number && <span className="mr-1 text-ink-faint">{f.clause.number}.</span>}«{f.quote}»
         </blockquote>
       </button>
-      <div className="absolute right-5 top-4">
-        <Stamp decision={f.decision} date={f.reviewed_at} />
-      </div>
       {f.rationale && <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">{f.rationale}</p>}
       {f.laws.length > 0 && (
         <div className="mt-3 flex flex-col gap-1">
@@ -285,14 +280,17 @@ function FindingItem({
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => onDecide("pending", "")}
-          disabled={busy}
-          className="mt-3 text-[13px] text-ink-faint underline decoration-rule-strong underline-offset-2 hover:text-ink"
-        >
-          Qarorni bekor qiliş
-        </button>
+        <div className="mt-4 flex items-end justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => onDecide("pending", "")}
+            disabled={busy}
+            className="text-[13px] text-ink-faint underline decoration-rule-strong underline-offset-2 hover:text-ink"
+          >
+            Qarorni bekor qiliş
+          </button>
+          <Stamp decision={f.decision} date={f.reviewed_at} />
+        </div>
       )}
     </li>
   );

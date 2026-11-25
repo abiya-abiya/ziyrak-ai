@@ -114,3 +114,15 @@ def test_law_article(api):
     r = api.get("/api/laws/competition:18")
     assert r.status_code == 200 and "Ustun" in r.json()["title"]
     assert api.get("/api/laws/competition:999").status_code == 404
+
+
+def test_stats_count_only_latest_version_of_each_document(api):
+    first = _upload(api).json()
+    api.post(f"/api/versions/{first['version_id']}/analyze?sync=1")
+    text = (FIX / "offer_numbered.txt").read_text(encoding="utf-8") + "\n3. Qoʻshimcha band."
+    second = api.post(f"/api/documents/{first['doc_id']}/versions", {"text": text}, format="json").json()
+    api.post(f"/api/versions/{second['version_id']}/analyze?sync=1")
+    stats = api.get("/api/stats").json()
+    # the same unfair clause exists in both versions; it is counted once
+    assert stats["by_category"] == {"C1_unilateral_change": 1}
+    assert stats["totals"]["unfair"] == 1

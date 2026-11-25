@@ -87,12 +87,12 @@ export function Shell({ children }: { children: ReactNode }) {
     <Tooltip.Provider>
       <div className="min-h-dvh">
         <header className="sticky top-0 z-30 border-b border-rule bg-sheet/95 backdrop-blur supports-[backdrop-filter]:bg-sheet/85">
-          <div className="mx-auto flex max-w-[1480px] items-center gap-8 px-6">
+          <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 sm:gap-8 sm:px-6">
             <NavLink to="/hujjatlar" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, boş sahifa">
               <Seal className="size-8" />
-              <span className="text-[17px] font-semibold tracking-[-0.01em]">Ziyrak AI</span>
+              <span className="hidden text-[17px] font-semibold tracking-[-0.01em] sm:inline">Ziyrak AI</span>
             </NavLink>
-            <nav className="flex items-center gap-6 overflow-x-auto" aria-label="Asosiy bölimlar">
+            <nav className="no-scrollbar flex min-w-0 items-center gap-5 overflow-x-auto sm:gap-6" aria-label="Asosiy bölimlar">
               <NavItem to="/hujjatlar">Hujjatlar</NavItem>
               <NavItem to={versionId ? `/tahlil/${versionId}` : "/tahlil"}>Tahlil</NavItem>
               <NavItem to={docId ? `/ozgarishlar/${docId}` : "/ozgarishlar"}>Özgarişlar</NavItem>
@@ -104,7 +104,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-[1480px] px-6 pb-16 pt-8">{children}</main>
+        <main className="mx-auto max-w-[1480px] px-4 pb-16 pt-6 sm:px-6 sm:pt-8">{children}</main>
       </div>
     </Tooltip.Provider>
   );

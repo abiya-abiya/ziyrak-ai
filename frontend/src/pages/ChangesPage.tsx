@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { diffWords } from "diff";
 import { CalendarClock, GitCompareArrows, RefreshCw, TextCursorInput, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
@@ -10,6 +9,7 @@ import { toast } from "sonner";
 import { Button, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea } from "../components/ui";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
+import { wordDiff } from "../lib/worddiff";
 import { OP_LABEL } from "../lib/labels";
 import { useSelection } from "../lib/selection";
 import type { DiffItem, DocumentRow, Version } from "../lib/types";
@@ -41,7 +41,7 @@ function NoticeBanner({ to }: { to: Version }) {
       role={ok ? undefined : "alert"}
     >
       <div className={clsx("flex shrink-0 flex-col items-center leading-none", ok ? "text-turquoise" : "text-carmine")}>
-        <span className="text-[34px] font-semibold tnum">{days}</span>
+        <span className="text-[34px] font-semibold">{days}</span>
         <span className="mt-1 text-[12px] font-medium">kun</span>
       </div>
       <div className="text-[14.5px]">
@@ -60,7 +60,7 @@ function NoticeBanner({ to }: { to: Version }) {
 /* ------------------------------------------------------------ diff rows */
 
 function WordDiff({ oldText, newText }: { oldText: string; newText: string }) {
-  const parts = useMemo(() => diffWords(oldText, newText), [oldText, newText]);
+  const parts = useMemo(() => wordDiff(oldText, newText), [oldText, newText]);
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <p className="doc-text text-[15px]">
@@ -228,7 +228,7 @@ export function ChangesPage() {
               select(id, d?.latest_version?.id ?? null);
               navigate(`/ozgarishlar/${id}`);
             }}
-            className="w-72"
+            className="w-[24rem] max-w-full"
             aria-label="Hujjatni tanlaş"
           >
             <option value="" disabled>

@@ -90,7 +90,7 @@ function Decisions({ data }: { data: Stats["by_decision"] }) {
         ].map(([label, n, tone]) => (
           <div key={label as string}>
             <dt className="text-[13.5px] text-ink-soft">{label}</dt>
-            <dd className={clsx("text-[26px] font-semibold tnum", tone as string)}>{n as number}</dd>
+            <dd className={clsx("text-[26px] font-semibold", tone as string)}>{n as number}</dd>
           </div>
         ))}
       </dl>
@@ -124,9 +124,11 @@ function Benchmark({ bench }: { bench: NonNullable<Stats["benchmark"]> }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ul className="flex items-center gap-5 text-[13.5px] text-ink-soft" aria-label="Belgilar">
-          <li className="flex items-center gap-2">
-            <span className="size-3 rounded-full bg-cobalt" aria-hidden /> Ziyrak AI (LLM)
-          </li>
+          {llm && (
+            <li className="flex items-center gap-2">
+              <span className="size-3 rounded-full bg-cobalt" aria-hidden /> Ziyrak AI (LLM)
+            </li>
+          )}
           <li className="flex items-center gap-2">
             <span className="size-3 rounded-full border-2 border-cobalt bg-sheet" aria-hidden /> Kalit söz bazaviy usuli
           </li>
@@ -189,12 +191,12 @@ function Benchmark({ bench }: { bench: NonNullable<Stats["benchmark"]> }) {
                       title={`Ziyrak AI: ${percent(b)}`}
                     />
                   )}
-                  {b !== null && (
+                  {(b ?? a) !== null && (
                     <span
                       className="absolute -top-1.5 -translate-x-1/2 text-[12.5px] font-semibold text-ink tnum"
-                      style={{ left: `${b * 100}%` }}
+                      style={{ left: `${(b ?? a)! * 100}%` }}
                     >
-                      {percent(b)}
+                      {percent((b ?? a)!)}
                     </span>
                   )}
                 </div>
@@ -202,6 +204,11 @@ function Benchmark({ bench }: { bench: NonNullable<Stats["benchmark"]> }) {
             );
           })}
         </ul>
+      )}
+      {!llm && (
+        <p className="mt-5 rounded-[var(--radius-ctl)] bg-porcelain px-3 py-2 text-[13px] text-ink-soft">
+          Hozirça faqat kalit söz usuli natijasi bor. LLM natijasi API kaliti ulanib, benchmark qayta işga tuşirilganda paydo böladi.
+        </p>
       )}
       <p className="mt-6 text-[12.5px] text-ink-faint">
         {bench.n ?? llm?.n ?? 0} ta band, yurist belgilagan tayanç töplam
@@ -244,7 +251,7 @@ export function StatsPage() {
         ].map(([label, n], i) => (
           <div key={label as string} className={clsx("px-6 py-5", i < 2 && "border-b border-rule md:border-b-0")}>
             <p className="text-[13.5px] text-ink-soft">{label}</p>
-            <p className={clsx("mt-1 text-[32px] font-semibold leading-none tnum", i === 3 && "text-carmine")}>{n as number}</p>
+            <p className={clsx("mt-1 text-[32px] font-semibold leading-none", i === 3 && "text-carmine")}>{n as number}</p>
           </div>
         ))}
       </section>

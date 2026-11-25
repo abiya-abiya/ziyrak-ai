@@ -1,7 +1,11 @@
 import clsx from "clsx";
+import type { ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
 import { Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { forwardRef } from "react";
+
+export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 
 type Variant = "primary" | "confirm" | "outline" | "ghost" | "danger";
 
@@ -28,7 +32,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={clsx(
+      className={cn(
         "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-ctl)] font-medium transition-[background,color,border,filter] duration-150 disabled:cursor-not-allowed disabled:opacity-55",
         size === "sm" ? "h-8 px-3 text-[13.5px]" : "h-10 px-4 text-[14.5px]",
         VARIANTS[variant],
@@ -61,20 +65,20 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, ...rest },
   ref,
 ) {
-  return <input ref={ref} className={clsx(control, "h-10", className)} {...rest} />;
+  return <input ref={ref} className={cn(control, "h-10", className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
   { className, ...rest },
   ref,
 ) {
-  return <textarea ref={ref} className={clsx(control, "min-h-24 py-2 leading-relaxed", className)} {...rest} />;
+  return <textarea ref={ref} className={cn(control, "min-h-24 py-2 leading-relaxed", className)} {...rest} />;
 });
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
-      className={clsx(
+      className={cn(
         control,
         "h-10 cursor-pointer appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-9",
         "bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2346526b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")]",

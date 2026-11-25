@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from django.conf import settings as dj_settings
-from django.db.models import Count, Q
+from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.http import FileResponse, Http404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
@@ -366,9 +366,23 @@ class LawView(APIView):
         return Response(out)
 
 
+def _latest_version_ids() -> list[int]:
+    """The newest version of every document, so a clause kept across edits is counted once."""
+    latest = (
+        m.Version.objects.filter(document=OuterRef("document"))
+        .order_by("-fetched_at", "-id")
+        .values("id")[:1]
+    )
+    return list(
+        m.Version.objects.annotate(newest=Subquery(latest)).filter(id=F("newest")).values_list("id", flat=True)
+    )
+
+
 class StatsView(APIView):
     def get(self, request):
-        unfair = m.Finding.objects.filter(unfair=True).exclude(decision="rejected")
+        latest = _latest_version_ids()
+        current = m.Finding.objects.filter(version_id__in=latest)
+        unfair = current.filter(unfair=True).exclude(decision="rejected")
         by_cat = dict(unfair.values_list("category").annotate(n=Count("id")).values_list("category", "n"))
         by_company = dict(
             unfair.values_list("version__document__company").annotate(n=Count("id"))
@@ -376,7 +390,7 @@ class StatsView(APIView):
         )
         by_sev = dict(unfair.values_list("severity").annotate(n=Count("id")).values_list("severity", "n"))
         by_dec = dict(
-            m.Finding.objects.filter(unfair=True).values_list("decision").annotate(n=Count("id"))
+            current.filter(unfair=True).values_list("decision").annotate(n=Count("id"))
             .values_list("decision", "n")
         )
         bench_path = dj_settings.ROOT_DIR / "docs" / "benchmark.json"
@@ -386,7 +400,7 @@ class StatsView(APIView):
                 "totals": {
                     "documents": m.Document.objects.count(),
                     "versions": m.Version.objects.count(),
-                    "clauses": m.Clause.objects.count(),
+                    "clauses": m.Clause.objects.filter(version_id__in=latest).count(),
                     "unfair": unfair.count(),
                 },
                 "by_category": by_cat,
