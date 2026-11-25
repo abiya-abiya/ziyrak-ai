@@ -5,7 +5,6 @@ import "@xyflow/react/dist/style.css";
 import {
   Background,
   BackgroundVariant,
-  Controls,
   MiniMap,
   Panel,
   ReactFlow,
@@ -14,12 +13,13 @@ import {
   useNodesInitialized,
   useNodesState,
   useReactFlow,
+  useViewport,
 } from "@xyflow/react";
 import type { Connection, Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
-import { Maximize2, Minimize2, RotateCcw, StickyNote } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Plus, RotateCcw, Scan, StickyNote } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject, WheelEvent } from "react";
 import { toast } from "sonner";
 import type { Decision } from "../../lib/types";
 import { Girih } from "../fx";
@@ -33,6 +33,8 @@ import type { TreeNode } from "./tree";
 
 type DeskEdge = Edge<DeskEdgeData>;
 const fitOptions = { padding: "8%", maxZoom: 1, duration: 450 } as const;
+/** Below this zoom the cards switch to their big-type face (semantic zoom). */
+const FAR_ZOOM = 0.55;
 type Filter = "all" | "pending" | "confirmed" | "rejected";
 
 interface Stored {
@@ -62,6 +64,36 @@ function descendants(tree: TreeNode, id: string): string[] {
   const walk = (n: TreeNode) => n.children?.forEach((c) => (out.push(c.id), walk(c)));
   if (start) walk(start);
   return out;
+}
+
+/** Zoom controls with the current scale. It also tells the canvas its zoom: cards switch to their
+    big-type face when far, and the labels of strings in focus keep a readable size. */
+function ZoomBar({ canvas, cards }: { canvas: RefObject<HTMLDivElement | null>; cards: { id: string }[] }) {
+  const flow = useReactFlow();
+  const { zoom } = useViewport();
+  const far = zoom < FAR_ZOOM;
+  useEffect(() => {
+    canvas.current?.classList.toggle("desk-far", far);
+  }, [far, canvas]);
+  useEffect(() => {
+    canvas.current?.style.setProperty("--desk-zoom", String(zoom));
+  }, [zoom, canvas]);
+  return (
+    <Panel position="bottom-left" className="!m-3 flex items-center gap-0.5 rounded-full bg-night/85 p-1 text-white ring-1 ring-white/15 backdrop-blur">
+      <button type="button" className="desk-zoom" onClick={() => flow.zoomOut({ duration: 200 })} aria-label="Kiçraytiriş" title="Kiçraytiriş">
+        <Minus className="size-4" aria-hidden />
+      </button>
+      <button type="button" className="desk-zoom w-14 text-[12.5px] font-semibold tabular-nums" onClick={() => flow.zoomTo(1, { duration: 250 })} title="Asl ölçam (100%)">
+        {Math.round(zoom * 100)}%
+      </button>
+      <button type="button" className="desk-zoom" onClick={() => flow.zoomIn({ duration: 200 })} aria-label="Kattalaştiriş" title="Kattalaştiriş">
+        <Plus className="size-4" aria-hidden />
+      </button>
+      <button type="button" className="desk-zoom" onClick={() => flow.fitView({ ...fitOptions, nodes: cards })} aria-label="Hammasini körsatiş" title="Hammasini körsatiş">
+        <Scan className="size-4" aria-hidden />
+      </button>
+    </Panel>
+  );
 }
 
 export interface DeskProps {
@@ -106,8 +138,18 @@ function DeskInner(props: DeskProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [animating, setAnimating] = useState(false);
   const [fitToken, setFitToken] = useState(0);
+  const [wheelHint, setWheelHint] = useState(false);
+  const hintTimer = useRef<number | undefined>(undefined);
+  // camera rules: fit by itself only until the inspector moves the view; then only on request
+  const auto = useRef(true);
+  const fitPending = useRef(true);
+  const boardPick = useRef<string | null>(null);
 
-  useEffect(() => setStored(load(storageKey)), [storageKey]);
+  useEffect(() => {
+    setStored(load(storageKey));
+    auto.current = true;
+  }, [storageKey]);
+  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
   const save = useCallback(
     (next: Stored) => {
       setStored(next);
@@ -233,8 +275,11 @@ function DeskInner(props: DeskProps) {
   const [edges, setEdges, onEdgesChange] = useEdgesState<DeskEdge>(layoutEdges);
   useEffect(() => {
     setNodes((prev) => {
-      const sel = new Set(prev.filter((p) => p.selected).map((p) => p.id));
-      return layoutNodes.map((n) => (sel.has(n.id) ? { ...n, selected: true } : n));
+      const old = new Map(prev.map((p) => [p.id, p]));
+      return layoutNodes.map((n) => {
+        const p = old.get(n.id);
+        return p ? { ...n, measured: p.measured, selected: p.selected } : n;
+      });
     });
   }, [layoutNodes, setNodes]);
   useEffect(() => {
@@ -244,12 +289,23 @@ function DeskInner(props: DeskProps) {
     });
   }, [layoutEdges, setEdges]);
 
-  // fit on first data, on re-root and on reset (not on every refresh: the inspector keeps their view)
+  // Fit when the board opens, when its set of cards changes before the inspector has moved the view,
+  // and on re-root, reset, fold and full screen. Decisions, drags and citation edits keep the view.
+  const idsKey = useMemo(() => layoutNodes.map((n) => n.id).join("|"), [layoutNodes]);
   useEffect(() => {
-    if (!ready) return;
-    const t = setTimeout(() => flow.fitView({ ...fitOptions, nodes: flow.getNodes().filter((n) => n.type !== "rings") }), 120);
+    if (auto.current) fitPending.current = true;
+  }, [idsKey]);
+  useEffect(() => {
+    fitPending.current = true;
+  }, [root, fitToken, storageKey]);
+  useEffect(() => {
+    if (!ready || !fitPending.current) return;
+    const t = setTimeout(() => {
+      fitPending.current = false;
+      flow.fitView({ ...fitOptions, nodes: flow.getNodes().filter((n) => n.type !== "rings") });
+    }, 140);
     return () => clearTimeout(t);
-  }, [ready, root, fitToken, flow]);
+  }, [ready, root, fitToken, storageKey, idsKey, flow]);
 
   // full-screen desk: lock the page behind it and refit to the new size
   useEffect(() => {
@@ -260,19 +316,38 @@ function DeskInner(props: DeskProps) {
       document.body.style.overflow = prev;
     };
   }, [focusMode]);
-  const toggleFocus = () => {
-    setFocusMode((f) => !f);
+  // full size: the browser's full screen when allowed (the page goes too, so dialogs and toasts stay
+  // visible), and the fixed overlay either way
+  const focusRef = useRef(focusMode);
+  focusRef.current = focusMode;
+  const setFocus = useCallback((on: boolean) => {
+    setFocusMode(on);
     setFitToken((t) => t + 1);
-  };
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(() => undefined);
+    if (!on && document.fullscreenElement) document.exitFullscreen?.()?.catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement && focusRef.current) setFocusMode(false);
+      setFitToken((t) => t + 1);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
 
+  // a card picked outside the board (findings list, J/K keys) is brought into view; one picked on
+  // the board is already in view, so the camera stays put
   useEffect(() => {
     if (!props.focusId) return;
+    setSelected(props.focusId);
+    if (boardPick.current === props.focusId) return;
     const n = flow.getNode(props.focusId);
     if (!n) return;
-    setSelected(props.focusId);
     const w = n.measured?.width ?? 240;
     const h = n.measured?.height ?? 110;
-    flow.setCenter(n.position.x + w / 2, n.position.y + h / 2, { zoom: Math.max(flow.getZoom(), 0.7), duration: 550 });
+    const z = flow.getZoom();
+    auto.current = false;
+    flow.setCenter(n.position.x + w / 2, n.position.y + h / 2, { zoom: z < FAR_ZOOM ? 0.8 : z, duration: 500 });
   }, [props.focusId, flow]);
 
   const cutEdge = useCallback(
@@ -294,10 +369,7 @@ function DeskInner(props: DeskProps) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable=true]")) return;
-      if (e.key === "Escape" && focusMode) {
-        setFocusMode(false);
-        setFitToken((t) => t + 1);
-      }
+      if (e.key === "Escape" && focusMode) setFocus(false);
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       const sel = edges.find((x) => x.selected);
       if (sel?.data?.cuttable) {
@@ -307,7 +379,7 @@ function DeskInner(props: DeskProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [edges, cutEdge, focusMode]);
+  }, [edges, cutEdge, focusMode, setFocus]);
 
   const actions: DeskActions = {
     rootId: root,
@@ -374,6 +446,7 @@ function DeskInner(props: DeskProps) {
       /* ignore */
     }
     animate();
+    auto.current = true;
     setStored(EMPTY);
     setFitToken((t) => t + 1);
     toast.success("Iş stoli asl holiga qaytdi");
@@ -381,8 +454,20 @@ function DeskInner(props: DeskProps) {
 
   const onNodeClick: NodeMouseHandler = (_, n) => {
     if (n.id === "__rings") return;
+    boardPick.current = n.id;
     setSelected(n.id);
     props.onSelectNode?.(n.id);
+  };
+
+  // In the page the wheel scrolls the page; Ctrl or Cmd with the wheel (or a pinch) zooms.
+  // A short hint says so. On the full-size desk the wheel zooms directly.
+  const onWheel = (e: WheelEvent) => {
+    if (focusMode || e.ctrlKey || e.metaKey) return;
+    const el = e.target as HTMLElement;
+    if (!el.closest(".react-flow") || el.closest(".nowheel")) return;
+    setWheelHint(true);
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setWheelHint(false), 1300);
   };
 
   const filters: [Filter, string, string][] = [
@@ -401,6 +486,7 @@ function DeskInner(props: DeskProps) {
           animating && "desk-animating",
           focusMode ? "fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", props.className),
         )}
+        onWheel={onWheel}
       >
         <Girih opacity={0.05} />
         <ReactFlow
@@ -408,6 +494,15 @@ function DeskInner(props: DeskProps) {
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onNodeDragStart={() => {
+            auto.current = false;
+          }}
+          onMoveStart={(e) => {
+            if (e) auto.current = false;
+          }}
+          onNodeDoubleClick={(_, n) => {
+            if (n.type !== "note" && n.type !== "rings") props.onOpenNode?.(n.id);
+          }}
           onNodeDragStop={(_, n) => {
             if (n.id === "__rings") return;
             if (n.type === "note") {
@@ -424,7 +519,9 @@ function DeskInner(props: DeskProps) {
           nodeTypes={deskNodeTypes}
           edgeTypes={deskEdgeTypes}
           deleteKeyCode={null}
-          minZoom={0.12}
+          zoomOnDoubleClick={false}
+          preventScrolling={focusMode}
+          minZoom={0.1}
           maxZoom={1.8}
           proOptions={{ hideAttribution: true }}
           connectionRadius={40}
@@ -455,17 +552,17 @@ function DeskInner(props: DeskProps) {
                 </button>
               ))}
             </div>
-            <button type="button" onClick={toggleFocus} className="desk-tool">
+            <button type="button" onClick={() => setFocus(!focusMode)} className="desk-tool" title={focusMode ? "Esc" : "Butun ekran"}>
               {focusMode ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
               {focusMode ? "Kiçraytiriş" : "Iş stoli"}
             </button>
+            {focusMode && props.title && (
+              <span className="pointer-events-none ml-1 max-w-[36vw] truncate rounded-full bg-night/80 px-4 py-2 text-[13.5px] font-semibold text-white ring-1 ring-white/15 backdrop-blur">
+                {props.title}
+              </span>
+            )}
           </Panel>
-          {focusMode && props.title && (
-            <Panel position="top-center" className="!mt-16 rounded-full bg-night/80 px-4 py-1.5 text-[13.5px] font-semibold text-white ring-1 ring-white/15 backdrop-blur">
-              {props.title}
-            </Panel>
-          )}
-          <Panel position="bottom-center" className="!mb-3 hidden rounded-full bg-night/80 px-4 py-1.5 text-[12px] text-white/75 ring-1 ring-white/15 backdrop-blur lg:block">
+          <Panel position="bottom-center" className="pointer-events-none !mb-3 hidden rounded-full bg-night/80 px-4 py-1.5 text-[12px] text-white/75 ring-1 ring-white/15 backdrop-blur lg:block">
             Kartani tanlang: tepasida amallar çiqadi. Ipni tanlab, qayçi bilan uzing. Yangi ip: karta çetidagi sariq nuqtadan torting.
           </Panel>
           <Panel position="top-right" className="pointer-events-none !m-3 hidden flex-col gap-1.5 rounded-[12px] bg-night/70 p-3 text-[11.5px] text-white/80 ring-1 ring-white/15 backdrop-blur md:flex">
@@ -485,11 +582,13 @@ function DeskInner(props: DeskProps) {
               <i className="h-0.5 w-6 rounded border-t-2 border-dashed border-saffron" /> Izoh ipi
             </span>
           </Panel>
-          <Controls showInteractive={false} position="bottom-left" fitViewOptions={{ ...fitOptions, nodes: cards }} />
+          <ZoomBar canvas={wrapRef} cards={cards} />
           <MiniMap
             pannable
             zoomable
             position="bottom-right"
+            // smaller inside the page, where it would hide cards; full size on the full-screen desk
+            style={focusMode ? undefined : { width: 150, height: 100 }}
             nodeColor={(n) =>
               n.type === "rings"
                 ? "transparent"
@@ -508,6 +607,17 @@ function DeskInner(props: DeskProps) {
             maskColor="rgba(10,20,48,0.6)"
           />
         </ReactFlow>
+        <div
+          className={clsx(
+            "pointer-events-none absolute inset-0 z-[6] grid place-items-center bg-night/30 transition-opacity duration-300",
+            wheelHint ? "opacity-100" : "opacity-0",
+          )}
+          aria-hidden
+        >
+          <p className="rounded-full bg-night/90 px-4 py-2 text-[13.5px] font-semibold text-white ring-1 ring-white/20">
+            Kattalaştiriş: Ctrl + ğildirak, +/− tugmalari yoki «Iş stoli»
+          </p>
+        </div>
         {props.children}
       </div>
     </DeskContext.Provider>

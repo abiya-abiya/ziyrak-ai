@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { SEVERITY_LABEL, SEVERITY_TONE } from "../../lib/labels";
 import type { Decision, Severity } from "../../lib/types";
@@ -84,8 +84,20 @@ function ToolButton({
 
 function Toolbar({ id, children }: { id: string; children: ReactNode }) {
   const desk = useDesk();
+  const visible = desk.selectedId === id;
+  // near an edge of the canvas the toolbar lines up with the card's inner side, so it stays in view
+  const [place, setPlace] = useState<{ align: "start" | "center" | "end"; position: Position }>({ align: "center", position: Position.Top });
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const el = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
+    const card = el?.getBoundingClientRect();
+    const box = el?.closest(".desk-canvas")?.getBoundingClientRect();
+    if (!card || !box) return;
+    const align = card.left - box.left < 140 ? "start" : box.right - card.right < 140 ? "end" : "center";
+    setPlace({ align, position: card.top - box.top < 80 ? Position.Bottom : Position.Top });
+  }, [visible, id]);
   return (
-    <NodeToolbar isVisible={desk.selectedId === id} position={Position.Top} offset={14} className="flex items-center gap-1.5 rounded-full bg-night/85 p-1 ring-1 ring-white/15 backdrop-blur">
+    <NodeToolbar isVisible={visible} position={place.position} align={place.align} offset={14} className="flex items-center gap-1.5 rounded-full bg-night/85 p-1 ring-1 ring-white/15 backdrop-blur">
       {children}
     </NodeToolbar>
   );
@@ -132,6 +144,14 @@ export const DeskDoc = memo(function DeskDoc({ id, data, selected }: NodeProps<N
         )}
       >
         <Ports connectable={false} />
+        <div className="desk-far-face gap-2 bg-sheet px-5" aria-hidden>
+          <span className="line-clamp-2 text-[28px] font-bold leading-[1.1]">{data.company}</span>
+          <span className="flex gap-2 text-[19px] font-bold">
+            <span className="text-carmine">{data.unfair} band</span>
+            <span className="text-verdict-green">{data.confirmed} ✓</span>
+            <span className="text-verdict-red">{data.rejected} ✗</span>
+          </span>
+        </div>
         <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-faint">
           <FileText className="size-3.5" aria-hidden /> {data.subtitle ?? "Hujjat"}
         </p>
@@ -165,6 +185,10 @@ export const DeskCompany = memo(function DeskCompany({ id, data, selected }: Nod
         )}
       >
         <Ports connectable={false} />
+        <div className="desk-far-face grad-tile items-center gap-1 px-4 text-center" aria-hidden>
+          <span className="line-clamp-3 text-[27px] font-bold leading-[1.1]">{data.name}</span>
+          <span className="text-[19px] font-semibold text-white/80">{data.unfair} band</span>
+        </div>
         <div>
           <Building2 className="mx-auto size-6 text-saffron" aria-hidden />
           <p className="mt-1.5 text-[16px] font-semibold leading-tight">{data.name}</p>
@@ -198,7 +222,7 @@ export const DeskLaw = memo(function DeskLaw({ id, data, selected }: NodeProps<N
       </Toolbar>
       <div
         className={clsx(
-          "card-pin relative rounded-[12px] p-3.5 ring-1 transition-[box-shadow,opacity] duration-300",
+          "card-pin relative min-h-[92px] rounded-[12px] p-3.5 ring-1 transition-[box-shadow,opacity] duration-300",
           data.clean ? "bg-white/[0.07] text-white/70 ring-white/15" : "bg-[#13245a] text-white ring-[#ff6b5e]/40",
           selected
             ? "shadow-[0_0_0_3px_rgb(255_216_107/0.9),0_24px_50px_-18px_rgb(0_0_0/0.7)]"
@@ -209,6 +233,10 @@ export const DeskLaw = memo(function DeskLaw({ id, data, selected }: NodeProps<N
         style={{ transform: `rotate(${tilt(id)}deg)` }}
       >
         <Ports />
+        <div className={clsx("desk-far-face gap-1.5 px-4", data.clean ? "bg-[#17213f]" : "bg-[#13245a]")} aria-hidden>
+          <span className="line-clamp-2 text-[21px] font-bold leading-[1.12]">{data.title}</span>
+          <span className={clsx("text-[19px] font-semibold", data.count ? "text-[#ffb3ac]" : "text-white/55")}>{data.count ? `${data.count} band` : "toza"}</span>
+        </div>
         <div className="flex items-center gap-2 text-[11.5px] text-white/60">
           <Scale className="size-3.5 text-saffron" aria-hidden /> Qonun
           <span className={clsx("ml-auto rounded-full px-2 font-semibold", data.count ? "bg-[#ff6b5e]/20 text-[#ffb3ac]" : "bg-white/10 text-white/60")}>
@@ -269,6 +297,25 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
         style={{ transform: `rotate(${tilt(id)}deg)` }}
       >
         <Ports />
+        <div
+          className={clsx(
+            "desk-far-face left-1.5 gap-1 pl-4 pr-3",
+            data.decision === "confirmed" ? "bg-verdict-green-50" : data.decision === "rejected" ? "bg-verdict-red-50" : "bg-[#fffdf6]",
+          )}
+          aria-hidden
+        >
+          <span
+            className={clsx(
+              "flex items-baseline justify-between text-[40px] font-bold leading-none",
+              data.decision === "confirmed" ? "text-verdict-green" : data.decision === "rejected" ? "text-verdict-red" : (tone?.text ?? "text-ink"),
+            )}
+          >
+            {data.number ?? "Band"}
+            {data.decision === "confirmed" && <Check className="size-9" strokeWidth={3} />}
+            {data.decision === "rejected" && <X className="size-9" strokeWidth={3} />}
+          </span>
+          <span className="line-clamp-2 text-[21px] font-semibold leading-[1.12]">{data.category}</span>
+        </div>
         <span
           className={clsx(
             "absolute inset-y-0 left-0 w-1.5",
@@ -315,6 +362,11 @@ export const DeskNote = memo(function DeskNote({ id, data, selected }: NodeProps
       >
         <span className="absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rotate-[-3deg] bg-white/50" aria-hidden />
         <Ports />
+        {!editing && (
+          <div className="desk-far-face bg-[#ffe58f] px-3" aria-hidden>
+            <span className="line-clamp-3 text-[22px] font-semibold leading-[1.12]">{data.text}</span>
+          </div>
+        )}
         {editing ? (
           <textarea
             autoFocus
@@ -353,7 +405,7 @@ export const DeskRings = memo(function DeskRings({ data }: NodeProps<Node<DeskRi
       {data.radii.map((r, i) => (
         <g key={r}>
           <circle cx={max} cy={max} r={r} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="2" strokeDasharray={i % 2 ? "2 12" : "10 12"} />
-          <text x={max + 14} y={max - r - 14} fill="rgba(255,255,255,0.5)" fontSize="20" fontWeight="600" fontFamily="var(--font-sans)">
+          <text x={max + 14} y={max - r - 14} fill="rgba(255,255,255,0.55)" fontSize="26" fontWeight="600" fontFamily="var(--font-sans)">
             {data.labels[i]}
           </text>
         </g>

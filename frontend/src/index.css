@@ -377,6 +377,37 @@
   .desk-tool:hover {
     background: rgb(42 82 176 / 0.85);
   }
+  .desk-zoom {
+    display: inline-grid;
+    place-items: center;
+    height: 2rem;
+    min-width: 2rem;
+    border-radius: 999px;
+    transition: background 0.2s;
+  }
+  .desk-zoom:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+  /* semantic zoom: far away, every card shows one big line instead of small print */
+  .desk-far-face {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    flex-direction: column;
+    justify-content: center;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .desk-far .desk-far-face {
+    display: flex;
+  }
+  .desk-edge-label {
+    display: flex;
+  }
+  .desk-far .desk-edge-label:not([data-active="true"]) {
+    display: none;
+  }
   .desk-root .card-pin::before {
     background: radial-gradient(circle at 35% 35%, #fff3c4, #f2b631 70%);
   }

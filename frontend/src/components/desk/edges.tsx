@@ -77,8 +77,15 @@ export const DeskEdge = memo(function DeskEdge({ id, source, target, data, selec
       {(data?.label || (selected && data?.cuttable)) && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan absolute flex items-center gap-1"
-            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all", opacity: data?.dim ? 0.25 : data?.faint && !active ? 0.5 : 1 }}
+            className="desk-edge-label nodrag nopan absolute items-center gap-1"
+            data-active={active ? "true" : undefined}
+            style={{
+              // a string in focus keeps its label and scissors readable at any zoom
+              transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)${active ? " scale(calc(1 / min(var(--desk-zoom, 1), 1)))" : ""}`,
+              pointerEvents: "all",
+              opacity: data?.dim ? 0.25 : data?.faint && !active ? 0.5 : 1,
+              zIndex: active ? 10 : undefined,
+            }}
           >
             {data?.label && (
               <span
