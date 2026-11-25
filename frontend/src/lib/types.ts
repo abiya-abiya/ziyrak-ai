@@ -1,0 +1,130 @@
+export type Severity = "low" | "medium" | "high";
+export type Decision = "pending" | "confirmed" | "rejected";
+export type RunStatus = "none" | "running" | "done" | "partial";
+
+export interface Notice {
+  ok: boolean | null;
+  days: number | null;
+}
+
+export interface Version {
+  id: number;
+  doc_id: number;
+  fetched_at: string;
+  effective_date: string | null;
+  content_hash: string;
+  length: number;
+  run_status: RunStatus;
+  run_info: { cost_usd?: number; error?: string; prompt_version?: string; finished_at?: string };
+  progress: { clauses: number; analyzed: number };
+  findings: { unfair: number; high: number; confirmed: number; rejected: number };
+  notice: Notice;
+  document?: { id: number; company: string; title: string; profile: string; url: string | null };
+}
+
+export interface DocumentRow {
+  id: number;
+  company: string;
+  title: string;
+  profile: string;
+  profile_title: string;
+  url: string | null;
+  synthetic: boolean;
+  created_at: string;
+  n_versions: number;
+  latest_version: Version | null;
+}
+
+export interface Law {
+  id: string;
+  label: string;
+  law?: string;
+  law_title?: string;
+  article?: string;
+  title: string;
+  source: string;
+  act?: string;
+  excerpt: string;
+  text?: string;
+}
+
+export interface Clause {
+  id: string;
+  number: string | null;
+  text: string;
+  position?: number;
+  analyzed?: boolean;
+}
+
+export interface Finding {
+  id: number;
+  version_id: number;
+  clause_id: string;
+  clause: Clause & { position: number };
+  unfair: boolean;
+  category: string | null;
+  category_label: string;
+  law_refs: string[];
+  laws: Law[];
+  severity: Severity | null;
+  rationale: string;
+  quote: string;
+  model: string;
+  decision: Decision;
+  note: string;
+  reviewed_at: string | null;
+}
+
+export interface Profile {
+  name: string;
+  title: string;
+  categories: { code: string; label: string }[];
+  laws: string[];
+}
+
+export interface DiffItem {
+  op: "added" | "removed" | "changed";
+  old: string;
+  new: string;
+}
+
+export interface DiffResult {
+  from: Version;
+  to: Version;
+  items: DiffItem[];
+  summary: Partial<Record<DiffItem["op"], number>>;
+}
+
+export interface Meta {
+  llm: string;
+  categories: { code: string; label: string }[];
+  laws: { code: string; label: string }[];
+  n_articles: number;
+}
+
+export interface BenchRow {
+  precision: number;
+  recall: number;
+  f1: number;
+  category_accuracy: number;
+  law_ref_hit: number;
+  n: number;
+}
+
+export interface Stats {
+  totals: { documents: number; versions: number; clauses: number; unfair: number };
+  by_category: Record<string, number>;
+  by_company: Record<string, number>;
+  by_severity: Partial<Record<Severity, number>>;
+  by_decision: Partial<Record<Decision, number>>;
+  category_labels: Record<string, string>;
+  benchmark: null | {
+    date?: string;
+    n?: number;
+    models?: Record<string, string>;
+    prompt_version?: string;
+    cost_usd?: number;
+    llm?: BenchRow;
+    baseline?: BenchRow;
+  };
+}
