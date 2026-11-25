@@ -22,7 +22,9 @@ SELLER_CATEGORIES = (
     "S5_payment_delay",
     "S6_self_preferencing",
 )
-TAXONOMY = CONSUMER_CATEGORIES + SELLER_CATEGORIES
+# Outside the 12 fixed codes: a clause that contradicts a provided article but fits no category.
+OTHER_CATEGORIES = ("X_other_violation",)
+TAXONOMY = CONSUMER_CATEGORIES + SELLER_CATEGORIES + OTHER_CATEGORIES
 LAWS = ("competition", "consumer", "ecommerce", "advertising", "personal_data")
 
 Severity = Literal["low", "medium", "high"]

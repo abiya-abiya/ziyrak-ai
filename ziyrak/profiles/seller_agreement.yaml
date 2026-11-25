@@ -11,6 +11,7 @@ categories:
   - S6_self_preferencing
   - C1_unilateral_change
   - C2_liability_exclusion
+  - X_other_violation
 laws: [competition, ecommerce]
 hints: |
   S1_exclusivity: sotuvçiga tovarni boşqa platformalarda yoki öz saytida sotiş taqiqlanadi yoki buning uçun jarima belgilanadi.
@@ -21,6 +22,7 @@ hints: |
   S6_self_preferencing: platforma öz tovarlari yoki hamkorlari tovarlarini qidiruv va tavsiyalarda boşqa sotuvçilardan ustun qöyadi.
   C1_unilateral_change: platforma şartnoma şartlarini sotuvçi roziligisiz bir tomonlama özgartiradi.
   C2_liability_exclusion: platforma öz xatosi bilan yetkazilgan zarar uçun javobgarlikdan töliq voz keçadi.
+  X_other_violation: band yuqoridagi toifalarga tuşmaydi, lekin berilgan qonun moddasiga aniq zid; zidlikni va moddani körsating.
 keywords:
   S1_exclusivity: [faqat platformada, boshqa platformalarda, boshqa savdo maydonchalarida, boshqa elektron savdo maydonchalarida, sotmaslik majburiyatini, eksklyuziv, исключительно на платформе, эксклюзив, на других площадках]
   S2_price_parity: [arzon narxda, past narxda, narxdan past, не ниже, не выше чем на других, паритет]

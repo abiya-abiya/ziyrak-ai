@@ -23,6 +23,7 @@ from ziyrak.ingest.fetch import fetch_text
 from ziyrak.ingest.files import SUPPORTED, extract_text
 from ziyrak.profiles import CATEGORY_LABELS, LAW_LABELS, list_profiles, load_profile
 
+from . import library
 from . import models as m
 from . import services
 
@@ -41,6 +42,12 @@ class DocumentCreateSerializer(serializers.Serializer):
     file = serializers.FileField(required=False)
     synthetic = serializers.BooleanField(required=False, default=False)
     effective_date = serializers.DateField(required=False, allow_null=True)
+    collection = serializers.IntegerField(required=False, allow_null=True)
+
+    def validate_collection(self, value):
+        if value is not None and not m.Collection.objects.filter(id=value).exists():
+            raise serializers.ValidationError("unknown collection")
+        return value
 
     def validate_profile(self, value):
         if value not in list_profiles():
@@ -61,15 +68,21 @@ class ReviewSerializer(serializers.Serializer):
 # ------------------------------------------------------------ helpers
 
 
-def _law_json(law_id: str) -> dict:
+def _titles(codes) -> dict[str, str]:
+    return dict(m.LegalSource.objects.filter(code__in=set(codes)).values_list("code", "title"))
+
+
+def _law_json(law_id: str, titles: dict[str, str] | None = None) -> dict:
+    code = law_id.partition(":")[0]
+    titles = titles if titles is not None else _titles([code])
     a = services.law_by_id(law_id)
     if a is None:
-        return {"id": law_id, "label": law_ref_label(law_id), "title": "", "source": "", "excerpt": ""}
+        return {"id": law_id, "label": law_ref_label(law_id, titles), "title": "", "source": "", "excerpt": ""}
     return {
         "id": a.id,
-        "label": law_ref_label(a.id),
+        "label": law_ref_label(a.id, titles),
         "law": a.law,
-        "law_title": LAW_LABELS.get(a.law, a.law),
+        "law_title": LAW_LABELS.get(a.law) or titles.get(a.law, a.law),
         "article": a.article,
         "title": a.title,
         "source": a.source,
@@ -78,7 +91,7 @@ def _law_json(law_id: str) -> dict:
     }
 
 
-def _finding_json(f: m.Finding) -> dict:
+def _finding_json(f: m.Finding, titles: dict[str, str] | None = None) -> dict:
     c = f.clause
     return {
         "id": f.id,
@@ -89,7 +102,7 @@ def _finding_json(f: m.Finding) -> dict:
         "category": f.category,
         "category_label": CATEGORY_LABELS.get(f.category or "", ""),
         "law_refs": f.law_refs,
-        "laws": [_law_json(r) for r in f.law_refs],
+        "laws": [_law_json(r, titles) for r in f.law_refs],
         "severity": f.severity,
         "rationale": f.rationale,
         "quote": f.quote,
@@ -137,6 +150,7 @@ def _document_json(d: m.Document) -> dict:
         "profile_title": load_profile(d.profile).title if d.profile in list_profiles() else d.profile,
         "url": d.url,
         "synthetic": d.synthetic,
+        "collection": {"id": d.collection_id, "name": d.collection.name} if d.collection_id else None,
         "created_at": d.created_at,
         "n_versions": d.versions.count(),
         "latest_version": _version_json(latest) if latest else None,
@@ -165,7 +179,7 @@ class MetaView(APIView):
                 "llm": services.llm_mode(),
                 "categories": [{"code": k, "label": v} for k, v in CATEGORY_LABELS.items()],
                 "laws": [{"code": k, "label": v} for k, v in LAW_LABELS.items()],
-                "n_articles": len(services.corpus()),
+                "n_articles": (library.ensure_builtin(), m.SourceArticle.objects.count())[1],
             }
         )
 
@@ -214,6 +228,8 @@ class DocumentsView(APIView):
             return Response({"detail": "Hujjatdan matn topilmadi."}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
         store = services.get_store()
         doc_id = store.add_document(data["company"], data["title"], data["profile"], url, data["synthetic"])
+        collection_id = data.get("collection") or library.default_collection().id
+        m.Document.objects.filter(id=doc_id).update(collection_id=collection_id)
         vid, created = store.add_version(doc_id, text, datetime.now(timezone.utc), data.get("effective_date"))
         return Response({"doc_id": doc_id, "version_id": vid, "created": created}, status=status.HTTP_201_CREATED)
 
@@ -319,12 +335,18 @@ class AnalyzeView(APIView):
     def post(self, request, version_id: int):
         v = _get(m.Version, version_id)
         profile = v.document.profile
+        collection = v.document.collection or library.default_collection()
+        if not collection.sources.exists():
+            return Response(
+                {"detail": "Kolleksiyada huquqiy manba yöq. Avval kolleksiyaga qonun qöşing."},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
         if request.query_params.get("sync") in ("1", "true"):
-            services.run_analysis(v.id, profile)
+            services.run_analysis(v.id, profile, collection.id)
             v.refresh_from_db()
             findings = m.Finding.objects.filter(version=v).select_related("clause")
             return Response({"status": v.run_status, "findings": [_finding_json(f) for f in findings]})
-        started = services.start_analysis(v.id, profile)
+        started = services.start_analysis(v.id, profile, collection.id)
         return Response({"status": "running", "started": started}, status=status.HTTP_202_ACCEPTED)
 
 
@@ -352,12 +374,15 @@ class DirectiveView(APIView):
         store = services.get_store()
         doc = {"company": v.document.company, "title": v.document.title, "url": v.document.url}
         out = Path(tempfile.mkdtemp()) / f"korsatma-{v.id}.docx"
-        build_directive(doc, {"fetched_at": v.fetched_at}, store.findings(v.id), out)
+        findings = store.findings(v.id)
+        titles = _titles(r.partition(":")[0] for f in findings for r in f.law_refs)
+        build_directive(doc, {"fetched_at": v.fetched_at}, findings, out, titles)
         return FileResponse(open(out, "rb"), as_attachment=True, filename=out.name, content_type=DOCX_TYPE)
 
 
 class LawView(APIView):
     def get(self, request, law_id: str):
+        library.ensure_builtin()
         a = services.law_by_id(law_id)
         if a is None:
             raise Http404
@@ -430,3 +455,162 @@ class StatsView(APIView):
                 "benchmark": bench,
             }
         )
+
+
+# ------------------------------------------------------------ legal sources
+
+
+def _source_json(src: m.LegalSource, n_articles: int | None = None) -> dict:
+    return {
+        "id": src.id,
+        "code": src.code,
+        "title": src.title,
+        "act": src.act,
+        "kind": src.kind,
+        "url": src.url,
+        "n_articles": n_articles if n_articles is not None else src.articles.count(),
+        "n_collections": src.collections.count(),
+        "created_at": src.created_at,
+    }
+
+
+class SourceCreateSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=300)
+    code = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    url = serializers.URLField(required=False, allow_blank=True)
+    file = serializers.FileField(required=False)
+    text = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+
+
+class SourcesView(APIView):
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request):
+        library.ensure_builtin()
+        rows = m.LegalSource.objects.annotate(n=Count("articles"))
+        return Response([_source_json(s, s.n) for s in rows])
+
+    @extend_schema(request=SourceCreateSerializer)
+    def post(self, request):
+        ser = SourceCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        given = [k for k in ("url", "file", "text") if d.get(k)]
+        if len(given) != 1:
+            return Response(
+                {"detail": "Havola, fayl yoki matndan faqat bittasini körsating."},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        try:
+            if d.get("file"):
+                upload = d["file"]
+                ext = Path(upload.name).suffix.lower()
+                if ext not in SUPPORTED:
+                    raise ValueError(f"Bu fayl turi qöllab-quvvatlanmaydi: {ext}")
+                UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(dir=UPLOAD_DIR, suffix=ext, delete=False) as tmp:
+                    for chunk in upload.chunks():
+                        tmp.write(chunk)
+                src, created = library.create_source(d["title"], path=Path(tmp.name), code=d.get("code") or None)
+            else:
+                src, created = library.create_source(
+                    d["title"], url=d.get("url") or None, text=d.get("text") or None, code=d.get("code") or None
+                )
+        except ValueError as e:
+            return Response({"detail": str(e)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+        except Exception as e:  # network or parser failure
+            return Response({"detail": f"Manbani yuklab bölmadi: {e}"}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response(_source_json(src), status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class SourceDetailView(APIView):
+    def get(self, request, source_id: int):
+        src = _get(m.LegalSource, source_id)
+        out = _source_json(src)
+        out["articles"] = [
+            {"id": f"{src.code}:{a.article}", "article": a.article, "title": a.title, "excerpt": a.text[:400]}
+            for a in src.articles.all()
+        ]
+        out["collections"] = [{"id": c.id, "name": c.name} for c in src.collections.all()]
+        return Response(out)
+
+    def delete(self, request, source_id: int):
+        src = _get(m.LegalSource, source_id)
+        if src.kind == "builtin":
+            return Response({"detail": "Asosiy qonunni öçirib bölmaydi."}, status=status.HTTP_409_CONFLICT)
+        src.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ------------------------------------------------------------ collections
+
+
+class CollectionSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    description = serializers.CharField(required=False, allow_blank=True)
+    color = serializers.CharField(required=False, max_length=20)
+    source_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+
+    def validate_source_ids(self, ids):
+        found = set(m.LegalSource.objects.filter(id__in=ids).values_list("id", flat=True))
+        missing = set(ids) - found
+        if missing:
+            raise serializers.ValidationError(f"unknown sources: {sorted(missing)}")
+        return ids
+
+
+def _collection_json(c: m.Collection, detail: bool = False) -> dict:
+    sources = list(c.sources.annotate(n=Count("articles")))
+    out = {
+        "id": c.id,
+        "name": c.name,
+        "description": c.description,
+        "color": c.color,
+        "created_at": c.created_at,
+        "updated_at": c.updated_at,
+        "n_sources": len(sources),
+        "n_articles": sum(s.n for s in sources),
+        "n_documents": c.documents.count(),
+        "sources": [_source_json(s, s.n) for s in sources],
+    }
+    if detail:
+        out["documents"] = [_document_json(d) for d in c.documents.all().order_by("company")]
+    return out
+
+
+class CollectionsView(APIView):
+    def get(self, request):
+        library.default_collection()
+        return Response([_collection_json(c) for c in m.Collection.objects.all()])
+
+    @extend_schema(request=CollectionSerializer)
+    def post(self, request):
+        ser = CollectionSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        col = m.Collection.objects.create(name=d["name"], description=d.get("description", ""), color=d.get("color") or "cobalt")
+        col.sources.set(d.get("source_ids", []))
+        return Response(_collection_json(col, detail=True), status=status.HTTP_201_CREATED)
+
+
+class CollectionDetailView(APIView):
+    def get(self, request, collection_id: int):
+        return Response(_collection_json(_get(m.Collection, collection_id), detail=True))
+
+    @extend_schema(request=CollectionSerializer)
+    def patch(self, request, collection_id: int):
+        col = _get(m.Collection, collection_id)
+        ser = CollectionSerializer(data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        for field in ("name", "description", "color"):
+            if field in d:
+                setattr(col, field, d[field])
+        col.save()
+        if "source_ids" in d:
+            col.sources.set(d["source_ids"])
+        return Response(_collection_json(col, detail=True))
+
+    def delete(self, request, collection_id: int):
+        _get(m.Collection, collection_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

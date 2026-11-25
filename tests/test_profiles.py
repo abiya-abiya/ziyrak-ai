@@ -26,7 +26,7 @@ def test_every_profile_category_in_taxonomy():
 def test_profile_contents():
     assert load_profile("seller_agreement").categories[:2] == ["S1_exclusivity", "S2_price_parity"]
     assert "C1_unilateral_change" in load_profile("seller_agreement").categories
-    assert load_profile("privacy_policy").categories == ["C5_forced_data_consent"]
+    assert load_profile("privacy_policy").categories == ["C5_forced_data_consent", "X_other_violation"]
     assert set(CATEGORY_LABELS) == set(TAXONOMY)
 
 

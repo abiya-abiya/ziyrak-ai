@@ -18,6 +18,9 @@ class Document(models.Model):
     profile = models.CharField(max_length=50)
     url = models.URLField(max_length=1000, null=True, blank=True)
     synthetic = models.BooleanField(default=False)
+    collection = models.ForeignKey(
+        "Collection", on_delete=models.SET_NULL, null=True, blank=True, related_name="documents"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -83,3 +86,54 @@ class Finding(models.Model):
 
     def __str__(self) -> str:
         return f"{self.category or '-'} ({self.severity or '-'})"
+
+
+class LegalSource(models.Model):
+    """A law, regulation or internal rule set, split into articles."""
+
+    KIND_CHOICES = [("builtin", "builtin"), ("lexuz", "lexuz"), ("url", "url"), ("file", "file"), ("text", "text")]
+
+    code = models.SlugField(max_length=40, unique=True)
+    title = models.CharField(max_length=300)
+    act = models.CharField(max_length=400, blank=True)
+    url = models.URLField(max_length=1000, null=True, blank=True)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="text")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kind", "title"]
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class SourceArticle(models.Model):
+    source = models.ForeignKey(LegalSource, on_delete=models.CASCADE, related_name="articles")
+    article = models.CharField(max_length=40)
+    title = models.CharField(max_length=500, blank=True)
+    text = models.TextField(blank=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["source", "position"]
+        constraints = [models.UniqueConstraint(fields=["source", "article"], name="unique_source_article")]
+
+    def __str__(self) -> str:
+        return f"{self.source.code}:{self.article}"
+
+
+class Collection(models.Model):
+    """A saved set of legal sources; a document is checked only against its collection."""
+
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    color = models.CharField(max_length=20, default="cobalt")
+    sources = models.ManyToManyField(LegalSource, related_name="collections", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name

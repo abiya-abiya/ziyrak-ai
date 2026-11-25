@@ -9,6 +9,7 @@ categories:
   - C4_one_sided_dispute
   - C5_forced_data_consent
   - C6_auto_renewal
+  - X_other_violation
 laws: [competition, consumer, ecommerce, advertising, personal_data]
 hints: |
   C1_unilateral_change: kompaniya şartlarni, narxni yoki xizmat hajmini isteʼmolçiga oldindan xabar bermasdan va uning roziligisiz bir tomonlama özgartiriş huquqini öziga oladi.
@@ -17,6 +18,7 @@ hints: |
   C4_one_sided_dispute: nizolar faqat kompaniya joylaşgan sudda, kompaniya tanlagan tartibda yoki kompaniya qarori yakuniy deb hal qilinadi.
   C5_forced_data_consent: şaxsiy maʼlumotlarni yiğiş, uçinçi şaxslarga beriş yoki reklama uçun işlatişga rozilik xizmatdan foydalaniş şarti sifatida majburan olinadi.
   C6_auto_renewal: obuna yoki şartnoma isteʼmolçining aniq roziligisiz avtomatik uzaytiriladi, pul avtomatik yeçiladi yoki bekor qiliş qiyinlaştiriladi.
+  X_other_violation: band yuqoridagi toifalarga tuşmaydi, lekin berilgan qonun moddasiga aniq zid; zidlikni va moddani körsating.
 keywords:
   C1_unilateral_change: [bir tomonlama, istalgan vaqtda, oldindan xabar bermasdan, ogohlantirmasdan, oʻzgartirish huquqini, в одностороннем порядке, в любое время, без уведомления, без предварительного уведомления]
   C2_liability_exclusion: [javobgar emas, javobgarlikni oʻz zimmasiga olmaydi, javobgarlik qilmaydi, javobgarlikdan ozod, не несет ответственности, не несёт ответственности, освобождается от ответственности]

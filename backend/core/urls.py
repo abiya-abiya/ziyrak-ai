@@ -20,4 +20,8 @@ urlpatterns = [
     path("findings/<int:finding_id>/review", v.ReviewView.as_view()),
     path("laws/<str:law_id>", v.LawView.as_view()),
     path("stats", v.StatsView.as_view()),
+    path("sources", v.SourcesView.as_view()),
+    path("sources/<int:source_id>", v.SourceDetailView.as_view()),
+    path("collections", v.CollectionsView.as_view()),
+    path("collections/<int:collection_id>", v.CollectionDetailView.as_view()),
 ]

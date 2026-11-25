@@ -25,6 +25,7 @@ CATEGORY_LABELS = {
     "S4_unannounced_fee_change": "Ogohlantirişsiz komissiya özgarişi",
     "S5_payment_delay": "Tölovni keçiktiriş yoki uşlab qoliş",
     "S6_self_preferencing": "Öz tovarini ustun qöyiş",
+    "X_other_violation": "Boşqa qoidabuziliş",
 }
 
 LAW_LABELS = {

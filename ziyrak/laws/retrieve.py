@@ -33,13 +33,14 @@ class Retriever:
         self.by_id = {a.id: a for a in self.articles}
         self.dense = dense
         self.cache_dir = cache_dir
-        self._bm25 = BM25Okapi([tokenize(f"{a.title} {a.title} {a.text}") for a in self.articles])
+        # rank_bm25 cannot index an empty corpus (a collection without sources)
+        self._bm25 = BM25Okapi([tokenize(f"{a.title} {a.title} {a.text}") for a in self.articles]) if self.articles else None
         self._model = None
         self._emb = None
 
     def search(self, query: str, k: int = 5) -> list[LawArticle]:
         tokens = tokenize(query)
-        if not tokens or not self.articles:
+        if not tokens or self._bm25 is None:
             return []
         scores = self._bm25.get_scores(tokens)
         order = sorted(range(len(self.articles)), key=lambda i: scores[i], reverse=True)

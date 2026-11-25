@@ -22,7 +22,7 @@ from .text.alifbo import to_new
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "2026-11-25.1"
+PROMPT_VERSION = "2026-11-25.2"
 TRIAGE_BATCH = 20
 LAW_EXCERPT = 1500
 
@@ -113,7 +113,8 @@ def classify_system(profile: Profile) -> str:
         "1. Bandni faqat foydalanuvçi xabarida berilgan qonun moddalari asosida baholang. "
         "law_refs ga faqat berilgan moddalar id larini yozing (masalan \"consumer:21\"). "
         "Mos modda bölmasa, law_refs böş qolsin.\n"
-        "2. category faqat yuqoridagi kodlardan biri yoki \"none\".\n"
+        "2. category faqat yuqoridagi kodlardan biri yoki \"none\". X_other_violation faqat band berilgan "
+        "moddaga aniq zid bölsa va boşqa birorta toifaga tuşmasa tanlanadi.\n"
         "3. quote: band matnidan aynan köçirilgan, eng muhim qism (200 belgigaça). "
         "Matnni özgartirmang.\n"
         "4. severity: high - isteʼmolçi yoki sotuvçi huquqini bevosita buzadi yoki katta "

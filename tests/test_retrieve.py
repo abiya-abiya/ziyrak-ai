@@ -39,3 +39,7 @@ def test_tokenize_adds_prefix_stems():
 def test_dense_rerank_runs():
     r = Retriever(load_corpus(MINI), dense=True)
     assert r.search("ustun mavqe", k=2)
+
+
+def test_empty_retriever_returns_nothing():
+    assert Retriever([]).search("har qanday soʻrov", k=3) == []

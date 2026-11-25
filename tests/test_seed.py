@@ -19,3 +19,15 @@ def test_seed_demo_loads_index_and_analyzes():
 
     call_command("seed_demo", verbosity=0)  # idempotent
     assert m.Document.objects.count() == 7
+
+
+def test_seed_demo_creates_collections():
+    from core import models as m
+
+    call_command("seed_demo", verbosity=0)
+    names = set(m.Collection.objects.values_list("name", flat=True))
+    assert {"Asosiy töplam", "Marketpleys va raqobat", "Şaxsiy maʼlumotlar", "Telekom va obunalar"} <= names
+    seller = m.Document.objects.get(synthetic=True)
+    assert seller.collection.name == "Marketpleys va raqobat"
+    assert set(seller.collection.sources.values_list("code", flat=True)) == {"competition", "ecommerce", "consumer"}
+    assert m.Document.objects.filter(collection=None).count() == 0

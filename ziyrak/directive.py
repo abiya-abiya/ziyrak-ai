@@ -30,12 +30,14 @@ SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 ACCENT = RGBColor(0x1F, 0x3A, 0x5F)
 
 
-def law_ref_label(ref: str) -> str:
+def law_ref_label(ref: str, titles: dict[str, str] | None = None) -> str:
+    """«Raqobat töğrisida»gi Qonun, 18-modda; a custom source reads «Its title», 3-modda."""
     law, _, article = ref.partition(":")
     base, _, sup = article.partition("-")
     num = base + (sup.translate(SUPERSCRIPT) if sup else "")
-    name = LAW_LABELS.get(law, law)
-    return f"«{name}»gi Qonun, {num}-modda"
+    if law in LAW_LABELS:
+        return f"«{LAW_LABELS[law]}»gi Qonun, {num}-modda"
+    return f"«{(titles or {}).get(law, law)}», {num}-modda"
 
 
 def select_findings(findings: list[Finding]) -> tuple[list[Finding], bool]:
@@ -63,7 +65,9 @@ def _shade(cell, hex_fill: str) -> None:
     tc_pr.append(shd)
 
 
-def build_directive(doc: dict, version: dict, findings: list[Finding], out: Path) -> Path:
+def build_directive(
+    doc: dict, version: dict, findings: list[Finding], out: Path, titles: dict[str, str] | None = None
+) -> Path:
     chosen, draft = select_findings(findings)
     d = Document()
     style = d.styles["Normal"]
@@ -115,7 +119,7 @@ def build_directive(doc: dict, version: dict, findings: list[Finding], out: Path
             cat = CATEGORY_LABELS.get(f.category or "", f.category or "—")
             sev = SEVERITY_LABELS.get(f.severity or "", "")
             row[2].text = f"{cat}" + (f" (jiddiylik: {sev})" if sev else "")
-            row[3].text = "\n".join(law_ref_label(r) for r in f.law_refs) or "—"
+            row[3].text = "\n".join(law_ref_label(r, titles) for r in f.law_refs) or "—"
             row[4].text = f.rationale or "—"
         widths = [Cm(1), Cm(5.5), Cm(3.2), Cm(3.5), Cm(5.8)]
         for row in table.rows:
