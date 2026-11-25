@@ -279,6 +279,7 @@ class ClaudeLLM(_PromptLLM):
     def __init__(self, settings, recorder: Recorder | None = None, client=None):
         super().__init__(settings.triage_model, settings.analyze_model)
         self.recorder = recorder
+        self.use_fallback = True
         if client is None:
             import anthropic
 
@@ -306,12 +307,19 @@ class ClaudeLLM(_PromptLLM):
             },
         )
         try:
-            if request["model"].startswith("claude-sonnet-5-5"):
+            response = None
+            if request["model"].startswith("claude-sonnet-5-5") and self.use_fallback:
                 # Server-side fallback if a safety classifier declines the request.
-                response = self.client.beta.messages.create(
-                    betas=["server-side-fallback-2026-07-01"], fallbacks="default", **params
-                )
-            else:
+                try:
+                    response = self.client.beta.messages.create(
+                        betas=["server-side-fallback-2026-07-01"], fallbacks="default", **params
+                    )
+                except anthropic.BadRequestError as e:
+                    if "fallback" not in str(e).lower():
+                        raise
+                    log.warning("server-side fallback rejected, continuing without it: %s", e)
+                    self.use_fallback = False
+            if response is None:
                 response = self.client.messages.create(**params)
         except anthropic.APIError as e:
             raise LLMError(f"{kind}: {type(e).__name__}: {e}") from e

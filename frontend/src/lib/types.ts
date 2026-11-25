@@ -109,6 +109,7 @@ export interface BenchRow {
   category_accuracy: number;
   law_ref_hit: number;
   n: number;
+  by_source?: Record<string, BenchRow>;
 }
 
 export interface Stats {

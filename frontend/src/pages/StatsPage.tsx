@@ -115,6 +115,16 @@ const METRICS: [keyof BenchRow, string, string][] = [
   ["law_ref_hit", "Modda mosligi", "Yurist körsatgan moddadan kamida biri topilgani"],
 ];
 
+function sourceNote(bench: NonNullable<Stats["benchmark"]>): string {
+  const src = (bench.llm ?? bench.baseline)?.by_source ?? {};
+  const parts = [
+    src.synthetic && `${src.synthetic.n} sintetik`,
+    src.draft && `${src.draft.n} real (yurist tekşirişi kutilmoqda)`,
+    src.lawyer && `${src.lawyer.n} real (yurist tasdiqlagan)`,
+  ].filter(Boolean);
+  return `${bench.n ?? 0} ta tayanç band${parts.length ? `: ${parts.join(", ")}` : ""}`;
+}
+
 /** Dumbbell rows: hollow dot = keyword baseline, filled dot = LLM. Same hue, fill encodes the series. */
 function Benchmark({ bench }: { bench: NonNullable<Stats["benchmark"]> }) {
   const [table, setTable] = useState(false);
@@ -211,7 +221,7 @@ function Benchmark({ bench }: { bench: NonNullable<Stats["benchmark"]> }) {
         </p>
       )}
       <p className="mt-6 text-[12.5px] text-ink-faint">
-        {bench.n ?? llm?.n ?? 0} ta band, yurist belgilagan tayanç töplam
+        {sourceNote(bench)}
         {bench.date && `, ${formatDate(bench.date)}`}
         {bench.models && `, modellar: ${Object.values(bench.models).join(" va ")}`}
         {typeof bench.cost_usd === "number" && `, xarajat $${bench.cost_usd.toFixed(2)}`}.
@@ -273,7 +283,7 @@ export function StatsPage() {
 
       <Panel
         title="Benchmark"
-        note="Tizim natijasi yurist belgilagan bandlar bilan soliştirildi. Qayta işga tuşiriş: python scripts/bench.py --replay"
+        note="Tizim natijasi oldindan belgilangan tayanç bandlar bilan soliştirildi. Qayta işga tuşiriş: python scripts/bench.py --baseline yoki --replay"
         className="mt-6"
       >
         {s.benchmark ? (

@@ -72,3 +72,22 @@ def test_refusal_raises_llm_error(tmp_path):
     llm = ClaudeLLM(Settings(), Recorder(tmp_path), client=client)
     with pytest.raises(LLMError):
         llm.triage([CLAUSE], load_profile("consumer_offer"))
+
+
+def test_classify_retries_without_fallback_when_beta_is_rejected(tmp_path):
+    import anthropic
+    import httpx
+
+    payload = {"unfair": False, "category": "none", "law_refs": [], "severity": "none", "rationale": "ok", "quote": ""}
+    client = StubClient(payload, model="claude-sonnet-5-5")
+
+    def reject(**kw):
+        resp = httpx.Response(400, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+        raise anthropic.BadRequestError("fallbacks: not available for this organization", response=resp, body=None)
+
+    client.beta.messages.create = reject
+    llm = ClaudeLLM(Settings(), Recorder(tmp_path), client=client)
+    out = llm.classify(CLAUSE, [LAW], load_profile("consumer_offer"))
+    assert out["rationale"] == "ok"
+    [call] = client.messages.calls
+    assert "fallbacks" not in call and call["model"] == "claude-sonnet-5-5"
