@@ -80,6 +80,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = ROOT_DIR / "data" / "static"
 STATIC_ROOT.mkdir(parents=True, exist_ok=True)
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.exists() else None
+# In development pick up a fresh `npm run build` without restarting the server.
+WHITENOISE_AUTOREFRESH = DEBUG
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

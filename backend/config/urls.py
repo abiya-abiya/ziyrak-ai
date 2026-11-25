@@ -22,5 +22,5 @@ urlpatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),
     path("api/", include("core.urls")),
-    re_path(r"^(?!api/|admin/|static/).*$", spa),
+    re_path(r"^(?!api/|admin/|static/|assets/).*$", spa),
 ]

@@ -108,7 +108,7 @@ tests/       pytest suite
 - API keys live only in `.env` (git-ignored).
 - Findings are proposals. Each one shows the quoted clause and the cited article text, and nothing reaches a directive without the inspector's decision.
 - Demo build: the API has no login and `DEBUG` is on by default. Run it only on a trusted machine or network; Fair Tech single sign-on is in the roadmap.
-- After `npm run build`, restart `runserver` so Django picks up the new UI files.
+- With `DJANGO_DEBUG=0`, restart the server after `npm run build`; in debug mode new UI files are picked up automatically.
 
 See `docs/roadmap.md` for the deployment plan.
 
