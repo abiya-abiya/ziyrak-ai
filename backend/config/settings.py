@@ -78,6 +78,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = ROOT_DIR / "data" / "static"
+STATIC_ROOT.mkdir(parents=True, exist_ok=True)
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.exists() else None
 
 REST_FRAMEWORK = {

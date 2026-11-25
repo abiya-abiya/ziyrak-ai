@@ -11,3 +11,5 @@ data/laws/raw/
 node_modules/
 frontend/dist/
 .pytest_cache/
+data/uploads/
+data/static/
