@@ -28,6 +28,24 @@ describe("stringGeometry", () => {
   });
 });
 
+describe("stringGeometry, left-to-right branches", () => {
+  it("runs out of the parent's right side and into the child's left side", () => {
+    const g = stringGeometry(box(0, 0), box(400, 300), "elbow-right");
+    expect(g.path.startsWith("M50 0")).toBe(true);
+    expect(g.path.endsWith("H 350")).toBe(true);
+    expect(g.label.y).toBeCloseTo(300);
+  });
+
+  it("knows which piece of a left-to-right branch was clicked", () => {
+    const g = stringGeometry(box(0, 0), box(400, 300), "elbow-right");
+    const bus = g.nearest({ x: 96, y: 150 });
+    expect(Math.abs(bus.nx)).toBeCloseTo(1);
+    const into = g.nearest({ x: 300, y: 304 });
+    expect(Math.abs(into.ny)).toBeCloseTo(1);
+    expect(into.y).toBeCloseTo(300);
+  });
+});
+
 describe("scissorsOffset", () => {
   it("points toward the middle of the canvas", () => {
     const o = scissorsOffset({ nx: 0, ny: 1 }, { x: 0, y: 0 }, { x: 0, y: -500 }, { w: 90, h: 36 });

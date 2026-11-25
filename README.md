@@ -68,7 +68,7 @@ The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interacti
 - **Decide on the board:** select a card and use its toolbar. Confirmed clauses turn green, rejected ones red; undecided ones keep their severity colour.
 - **Link any two cards:** press "Ulaş" on a card and click the other card, or drag from the yellow "+" port on its edge. A clause and a law become a citation (pick the article); any other pair is the inspector's own string on the board.
 - **Strings:** click a string or its article label to select it; the hit line is wide at any zoom. A card's "Iplar" list shows its strings, each with select and cut. Cutting a citation drops that law's articles from the finding, with undo in the toast.
-- **Rings or tree:** "Halqa" lays the board out in rings around the root, "Daraxt" as a top-down tree. "Ildiz" on any card makes it the root of either view.
+- **Rings or tree:** "Halqa" lays the board out in rings around the root. "Daraxt" grows a tree from the root to the right, one column per generation (the yellow arrow turns it downward, one row per generation). "Ildiz" on any card makes it the root of either view; a clause always hangs under its first cited law.
 - **Arrange:** drag cards, fold or unfold a law, pin sticky notes, filter by decision. "Asl holga" restores the original layout. Layout, notes and the inspector's strings are kept in the browser per board; decisions and citations are saved on the server.
 - **Zoom and full size:** inside the page the wheel scrolls the page and Ctrl + wheel zooms; on the full-size desk the wheel zooms. The zoom bar has −, the scale (click: show all), + and the full-size toggle; keys: `+`, `-`, `0`, `F`, `Esc`. Zoomed out, cards switch to big-type faces.
 

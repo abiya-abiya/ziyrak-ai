@@ -29,7 +29,7 @@ export type DeskEdgeData = {
   /** a clause's second or later law: drawn quietly until its clause or law is in focus */
   faint?: boolean;
   /** "elbow": a tree branch from the parent's bottom to the child's top; otherwise a sagging string */
-  shape?: "curve" | "elbow";
+  shape?: "curve" | "elbow" | "elbow-right";
 };
 
 export const DeskEdge = memo(function DeskEdge({ id, source, target, data, selected }: EdgeProps<Edge<DeskEdgeData, "desk">>) {
@@ -43,7 +43,7 @@ export const DeskEdge = memo(function DeskEdge({ id, source, target, data, selec
     w: n.measured.width ?? 0,
     h: n.measured.height ?? 0,
   });
-  const g = stringGeometry(box(s), box(t), data?.shape === "elbow" ? "elbow" : "curve");
+  const g = stringGeometry(box(s), box(t), data?.shape ?? "curve");
   const path = g.path;
   const { x: lx, y: ly } = g.label;
   const scissorsTransform = () => {

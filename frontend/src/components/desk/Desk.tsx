@@ -17,7 +17,7 @@ import {
 } from "@xyflow/react";
 import type { Connection, Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
-import { CircleHelp, Link2, Maximize, Maximize2, Minimize, Minimize2, Minus, Network, Orbit, Plus, RotateCcw, StickyNote, X } from "lucide-react";
+import { ArrowDown, ArrowRight, CircleHelp, Link2, Maximize, Maximize2, Minimize, Minimize2, Minus, Network, Orbit, Plus, RotateCcw, StickyNote, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject, WheelEvent } from "react";
 import { toast } from "sonner";
@@ -43,8 +43,10 @@ interface Stored {
   noteEdges: { id: string; source: string; target: string }[];
   root: string | null;
   collapsed: string[] | null;
-  /** rings around the root, or a top-down tree */
+  /** rings around the root, or a tree */
   mode?: "radial" | "tree";
+  /** which way the tree grows: to the right (default) or down */
+  treeDir?: "right" | "down";
 }
 
 const EMPTY: Stored = { positions: {}, notes: [], noteEdges: [], root: null, collapsed: null };
@@ -142,7 +144,7 @@ function HelpCard() {
         <li>Kartani bosing: tepasida amallar çiqadi. Ikki marta bossangiz oçiladi.</li>
         <li>Ulaş: «Ulaş»ni bosing, keyin ikkinçi kartani. Yoki karta çetidagi sariq «+» dan torting. Band va qonun ulansa, modda tanlanadi.</li>
         <li>Ip: çiziq yoki undagi yozuvni bosing; kartadagi «Iplar» röyxatidan ham tanlaş va uziş mumkin.</li>
-        <li>«Ildiz»: istalgan kartadan halqa yoki daraxt quriladi.</li>
+        <li>«Ildiz»: istalgan kartadan halqa yoki daraxt quriladi. Daraxt öngga yoyiladi, har avlod bir ustunda; sariq strelka uni pastga burib beradi.</li>
         <li>Ctrl + ğildirak, +/− yoki 0: kattalaştiriş va hammasini körsatiş.</li>
         <li>F yoki burçakdagi belgi: butun ekran. Esc: çiqiş.</li>
       </ul>
@@ -243,7 +245,12 @@ function DeskInner(props: DeskProps) {
   allEdgesRef.current = allEdges;
 
   // collapse: hide descendants (in the default tree) of collapsed cards
-  const isWeak = useCallback((id: string) => !!allEdgesRef.current.find((e) => e.id === id)?.data?.dashed, []);
+  // a clause hangs under its first law even when rejected (its strings are dashed then); only later laws
+  // and the inspector's own strings are weak links for the layout
+  const isWeak = useCallback((id: string) => {
+    const d = allEdgesRef.current.find((e) => e.id === id)?.data;
+    return !!d && (!!d.faint || d.tone === "note");
+  }, []);
   const defaultTree = useMemo(() => radialFrom(rootId, baseEdges, isWeak), [rootId, baseEdges, isWeak]);
   const { hidden, hiddenCount } = useMemo(() => {
     const h = new Set<string>();
@@ -265,6 +272,7 @@ function DeskInner(props: DeskProps) {
 
   // layout from the current root: rings around it, or a tree hanging from it
   const mode = stored.mode ?? "radial";
+  const treeDir = stored.treeDir ?? "right";
   const { layout, rings, branches } = useMemo(() => {
     const tree = radialFrom(root, visibleEdges.map((e) => ({ id: e.id, source: e.source, target: e.target })), isWeak);
     const via = new Set<string>();
@@ -273,10 +281,10 @@ function DeskInner(props: DeskProps) {
       n.children?.forEach(walk);
     };
     walk(tree);
-    if (mode === "tree") return { layout: tidyTree(tree, { size: sizeOf }), rings: [] as number[], branches: via };
+    if (mode === "tree") return { layout: tidyTree(tree, { size: sizeOf, direction: treeDir }), rings: [] as number[], branches: via };
     const sized = ringRadii(sectors(tree), radii, sizeOf);
     return { layout: radialTree(tree, sized), rings: sized, branches: via };
-  }, [root, visibleEdges, radii, isWeak, sizeOf, mode]);
+  }, [root, visibleEdges, radii, isWeak, sizeOf, mode, treeDir]);
 
   const titleOf = useMemo(() => {
     const names = new Map<string, string>();
@@ -361,10 +369,10 @@ function DeskInner(props: DeskProps) {
           ...(e.data as DeskEdgeData),
           active: lit.has(e.id),
           dim: !matches(e.source) || !matches(e.target),
-          shape: mode === "tree" && branches.has(e.id) ? "elbow" : "curve",
+          shape: mode === "tree" && branches.has(e.id) ? (treeDir === "right" ? "elbow-right" : "elbow") : "curve",
         },
       })),
-    [visibleEdges, lit, matches, mode, branches],
+    [visibleEdges, lit, matches, mode, branches, treeDir],
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(layoutNodes);
@@ -748,7 +756,7 @@ function DeskInner(props: DeskProps) {
                 {(
                   [
                     ["radial", "Halqa", <Orbit key="o" className="size-3.5" aria-hidden />],
-                    ["tree", "Daraxt", <Network key="n" className="size-3.5" aria-hidden />],
+                    ["tree", "Daraxt", <Network key="n" className={clsx("size-3.5", treeDir === "right" && "-rotate-90")} aria-hidden />],
                   ] as const
                 ).map(([key, label, icon]) => (
                   <button
@@ -770,6 +778,22 @@ function DeskInner(props: DeskProps) {
                     {label}
                   </button>
                 ))}
+                {mode === "tree" && (
+                  // which way the tree grows; each generation stays on one line either way
+                  <button
+                    type="button"
+                    onClick={() => {
+                      animate();
+                      save({ ...stored, treeDir: treeDir === "right" ? "down" : "right", positions: {} });
+                      setFitToken((t) => t + 1);
+                    }}
+                    title={treeDir === "right" ? "Daraxtni pastga yoyiş" : "Daraxtni öngga yoyiş"}
+                    aria-label={treeDir === "right" ? "Daraxtni pastga yoyiş" : "Daraxtni öngga yoyiş"}
+                    className="desk-tree-dir grid size-7 place-items-center rounded-full bg-saffron text-night transition-transform hover:scale-105"
+                  >
+                    {treeDir === "right" ? <ArrowRight className="size-4" aria-hidden /> : <ArrowDown className="size-4" aria-hidden />}
+                  </button>
+                )}
               </div>
               <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="desk-tool">
                 <CircleHelp className="size-4" aria-hidden /> Belgilar

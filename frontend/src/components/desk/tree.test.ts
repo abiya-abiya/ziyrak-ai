@@ -160,12 +160,58 @@ describe("tidyTree", () => {
       }
   });
 
-  it("wraps a crowd of leaves under one parent into rows", () => {
+  it("keeps a whole generation on one line, however many cards it has", () => {
     const t: TreeNode = { id: "r", children: Array.from({ length: 14 }, (_, i) => ({ id: `n${i}` })) };
-    const pos = tidyTree(t, { size, gridAfter: 6 });
-    const rows = new Map<number, number>();
-    for (let i = 0; i < 14; i++) rows.set(pos[`n${i}`].y, (rows.get(pos[`n${i}`].y) ?? 0) + 1);
-    expect([...rows.values()]).toEqual([6, 6, 2]);
+    const pos = tidyTree(t, { size });
+    expect(new Set(Array.from({ length: 14 }, (_, i) => pos[`n${i}`].y)).size).toBe(1);
+  });
+
+  it("lines a generation up even when its cards differ in size", () => {
+    const sized = (id: string) => (id === "a" ? { w: 200, h: 150 } : { w: 100, h: 50 });
+    const t: TreeNode = { id: "r", children: [{ id: "a", children: [{ id: "a1" }] }, { id: "b", children: [{ id: "b1" }] }] };
+    const pos = tidyTree(t, { size: sized });
+    expect(pos.a.y).toBe(pos.b.y);
+    expect(pos.a1.y).toBe(pos.b1.y);
+  });
+});
+
+describe("tidyTree, left to right", () => {
+  const size = () => ({ w: 100, h: 50 });
+
+  it("puts the root on the left and its children in the next column", () => {
+    const t: TreeNode = { id: "r", children: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+    const pos = tidyTree(t, { size, direction: "right" });
+    expect(pos.r).toEqual({ x: 0, y: 0 });
+    expect(["a", "b", "c"].map((i) => pos[i].x)).toEqual([220, 220, 220]);
+    expect(["a", "b", "c"].map((i) => pos[i].y)).toEqual([-78, 0, 78]);
+  });
+
+  it("gives every generation its own column, with mixed card widths", () => {
+    const sized = (id: string) => (id === "a" ? { w: 300, h: 50 } : { w: 100, h: 50 });
+    const t: TreeNode = { id: "r", children: [{ id: "a", children: [{ id: "a1" }] }, { id: "b", children: [{ id: "b1" }, { id: "b2" }] }] };
+    const pos = tidyTree(t, { size: sized, direction: "right" });
+    expect(pos.a.x).toBe(pos.b.x);
+    expect(new Set([pos.a1.x, pos.b1.x, pos.b2.x]).size).toBe(1);
+    expect(pos.a1.x - pos.a.x).toBeGreaterThanOrEqual(150 + 50);
+  });
+
+  it("never lets two cards overlap", () => {
+    const t: TreeNode = {
+      id: "r",
+      children: [
+        { id: "a", children: [{ id: "a1" }, { id: "a2", children: [{ id: "x1" }, { id: "x2" }, { id: "x3" }] }] },
+        { id: "b", children: [{ id: "b1" }] },
+        { id: "c" },
+      ],
+    };
+    const pos = tidyTree(t, { size, direction: "right" });
+    const ids = Object.keys(pos);
+    for (const i of ids)
+      for (const j of ids) {
+        if (i >= j) continue;
+        const apart = Math.abs(pos[i].x - pos[j].x) >= 100 || Math.abs(pos[i].y - pos[j].y) >= 50;
+        expect(apart, `${i} vs ${j}`).toBe(true);
+      }
   });
 });
 

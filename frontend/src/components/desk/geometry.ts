@@ -21,9 +21,39 @@ export interface StringGeometry {
   nearest: (p: Point) => Point & { nx: number; ny: number };
 }
 
-/** A sagging curve between two card centres, or, for a tree branch, a bus-line elbow from the
-    bottom of the upper card to the top of the lower one (when they are far enough apart). */
-export function stringGeometry(s: Box, t: Box, shape: "curve" | "elbow" = "curve"): StringGeometry {
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, Math.min(lo, hi)), Math.max(lo, hi));
+
+function nearestOf(pieces: ((p: Point) => Point & { nx: number; ny: number })[]) {
+  return (p: Point) =>
+    pieces.map((piece) => piece(p)).reduce((best, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best));
+}
+
+/** A sagging curve between two card centres, or, for a tree branch, a bus-line elbow: from the
+    bottom of the upper card to the top of the lower one ("elbow"), or from the right side of the left
+    card to the left side of the right one ("elbow-right"), when the cards are far enough apart. */
+export function stringGeometry(s: Box, t: Box, shape: "curve" | "elbow" | "elbow-right" = "curve"): StringGeometry {
+  if (shape === "elbow-right" && Math.abs(t.x - s.x) > (s.w + t.w) / 2 + 24) {
+    const [a, b] = s.x < t.x ? [s, t] : [t, s];
+    const x1 = a.x + a.w / 2;
+    const x2 = b.x - b.w / 2;
+    const xm = x1 + Math.min(44, (x2 - x1) / 2);
+    const dy = b.y - a.y;
+    const r = Math.min(14, Math.abs(dy) / 2, (xm - x1) / 2, (x2 - xm) / 2);
+    const k = Math.sign(dy);
+    const path =
+      Math.abs(dy) < 1
+        ? `M${x1} ${a.y} H ${x2}`
+        : `M${x1} ${a.y} H ${xm - r} Q ${xm} ${a.y} ${xm} ${a.y + k * r} V ${b.y - k * r} Q ${xm} ${b.y} ${xm + r} ${b.y} H ${x2}`;
+    return {
+      path,
+      label: { x: (xm + x2) / 2, y: b.y },
+      nearest: nearestOf([
+        (p) => ({ x: clamp(p.x, x1, xm), y: a.y, nx: 0, ny: 1 }),
+        (p) => ({ x: xm, y: clamp(p.y, a.y, b.y), nx: 1, ny: 0 }),
+        (p) => ({ x: clamp(p.x, xm, x2), y: b.y, nx: 0, ny: 1 }),
+      ]),
+    };
+  }
   if (shape === "elbow" && Math.abs(t.y - s.y) > (s.h + t.h) / 2 + 24) {
     const [a, b] = s.y < t.y ? [s, t] : [t, s];
     const y1 = a.y + a.h / 2;
@@ -36,19 +66,14 @@ export function stringGeometry(s: Box, t: Box, shape: "curve" | "elbow" = "curve
       Math.abs(dx) < 1
         ? `M${a.x} ${y1} V ${y2}`
         : `M${a.x} ${y1} V ${ym - r} Q ${a.x} ${ym} ${a.x + k * r} ${ym} H ${b.x - k * r} Q ${b.x} ${ym} ${b.x} ${ym + r} V ${y2}`;
-    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, Math.min(lo, hi)), Math.max(lo, hi));
-    const pieces = [
-      (p: Point) => ({ x: a.x, y: clamp(p.y, y1, ym), nx: 1, ny: 0 }),
-      (p: Point) => ({ x: clamp(p.x, a.x, b.x), y: ym, nx: 0, ny: 1 }),
-      (p: Point) => ({ x: b.x, y: clamp(p.y, ym, y2), nx: 1, ny: 0 }),
-    ];
     return {
       path,
       label: { x: b.x, y: (ym + y2) / 2 },
-      nearest: (p) =>
-        pieces
-          .map((piece) => piece(p))
-          .reduce((best, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? q : best)),
+      nearest: nearestOf([
+        (p) => ({ x: a.x, y: clamp(p.y, y1, ym), nx: 1, ny: 0 }),
+        (p) => ({ x: clamp(p.x, a.x, b.x), y: ym, nx: 0, ny: 1 }),
+        (p) => ({ x: b.x, y: clamp(p.y, ym, y2), nx: 1, ny: 0 }),
+      ]),
     };
   }
   const len = Math.hypot(t.x - s.x, t.y - s.y);

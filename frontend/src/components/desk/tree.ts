@@ -100,64 +100,54 @@ export function radialTree(root: TreeNode, radii: number[], start = 0, span = 36
 
 export interface TidyOptions {
   size: SizeOf;
-  /** space between neighbouring subtrees */
-  gapX?: number;
-  /** space between a card and the row of its children */
-  gapY?: number;
-  /** a parent with more leaf children than this lays them out in rows */
-  gridAfter?: number;
+  /** "down": the root on top, generations in rows; "right": the root on the left, generations in columns */
+  direction?: "down" | "right";
+  /** space between two generations (defaults: 90 down, 120 right) */
+  gapAlong?: number;
+  /** space between neighbouring subtrees of one generation (defaults: 40 down, 28 right) */
+  gapAcross?: number;
 }
 
-/** Top-down tree: the root on top, each parent centred over its children, subtrees side by side
-    without overlap. A crowd of leaves under one parent wraps into rows. Returns card centres. */
+/** Tidy tree: every generation on one line (a row going down, a column going right), each parent
+    centred on its children, neighbouring subtrees side by side without overlap. Returns card centres. */
 export function tidyTree(root: TreeNode, opts: TidyOptions): Record<string, { x: number; y: number }> {
-  const { size } = opts;
-  const gapX = opts.gapX ?? 40;
-  const gapY = opts.gapY ?? 90;
-  const cols = opts.gridAfter ?? 6;
+  const right = opts.direction === "right";
+  const gapAlong = opts.gapAlong ?? (right ? 120 : 90);
+  const gapAcross = opts.gapAcross ?? (right ? 28 : 40);
+  // a card's extent along the tree (depth axis) and across it (breadth axis)
+  const along = (id: string) => (right ? opts.size(id).w : opts.size(id).h);
+  const across = (id: string) => (right ? opts.size(id).h : opts.size(id).w);
   const kidsOf = (n: TreeNode) => n.children ?? [];
-  const isGrid = (n: TreeNode) => kidsOf(n).length > cols && kidsOf(n).every((c) => !kidsOf(c).length);
-  const cell = (n: TreeNode) => ({
-    w: Math.max(...kidsOf(n).map((c) => size(c.id).w)),
-    h: Math.max(...kidsOf(n).map((c) => size(c.id).h)),
-  });
-  const width = new Map<string, number>();
-  const measure = (n: TreeNode): number => {
+
+  // one line per generation: its centre sits past the widest card of the generation before
+  const depthSize: number[] = [];
+  const span = new Map<string, number>();
+  const measure = (n: TreeNode, depth: number): number => {
+    depthSize[depth] = Math.max(depthSize[depth] ?? 0, along(n.id));
     const kids = kidsOf(n);
-    let w = size(n.id).w;
-    if (isGrid(n)) w = Math.max(w, cols * cell(n).w + (cols - 1) * gapX);
-    else if (kids.length) w = Math.max(w, kids.reduce((sum, c) => sum + measure(c), 0) + gapX * (kids.length - 1));
-    width.set(n.id, w);
+    const kidsSpan = kids.reduce((sum, k) => sum + measure(k, depth + 1), 0) + gapAcross * Math.max(0, kids.length - 1);
+    const w = Math.max(across(n.id), kidsSpan);
+    span.set(n.id, w);
     return w;
   };
-  measure(root);
+  measure(root, 0);
+  const line: number[] = [0];
+  for (let d = 1; d < depthSize.length; d++) line[d] = line[d - 1] + depthSize[d - 1] / 2 + gapAlong + depthSize[d] / 2;
 
   const out: Record<string, { x: number; y: number }> = {};
-  const place = (n: TreeNode, left: number, top: number) => {
-    const w = width.get(n.id)!;
-    const { h } = size(n.id);
-    const cx = left + w / 2;
-    out[n.id] = { x: cx, y: top + h / 2 };
+  const place = (n: TreeNode, depth: number, start: number) => {
+    const w = span.get(n.id)!;
+    const mid = start + w / 2;
+    out[n.id] = right ? { x: line[depth], y: mid } : { x: mid, y: line[depth] };
     const kids = kidsOf(n);
-    const childTop = top + h + gapY;
-    if (isGrid(n)) {
-      const c = cell(n);
-      kids.forEach((k, i) => {
-        const row = Math.floor(i / cols);
-        const inRow = Math.min(cols, kids.length - row * cols);
-        const x0 = cx - (inRow * c.w + (inRow - 1) * gapX) / 2;
-        out[k.id] = { x: x0 + (i % cols) * (c.w + gapX) + c.w / 2, y: childTop + row * (c.h + gapY / 2) + c.h / 2 };
-      });
-      return;
-    }
-    const total = kids.reduce((sum, k) => sum + width.get(k.id)!, 0) + gapX * Math.max(0, kids.length - 1);
-    let x = cx - total / 2;
+    const kidsSpan = kids.reduce((sum, k) => sum + span.get(k.id)!, 0) + gapAcross * Math.max(0, kids.length - 1);
+    let at = mid - kidsSpan / 2;
     for (const k of kids) {
-      place(k, x, childTop);
-      x += width.get(k.id)! + gapX;
+      place(k, depth + 1, at);
+      at += span.get(k.id)! + gapAcross;
     }
   };
-  place(root, -width.get(root.id)! / 2, -size(root.id).h / 2);
+  place(root, 0, -span.get(root.id)! / 2);
   return out;
 }
 

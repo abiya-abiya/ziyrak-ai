@@ -345,7 +345,7 @@ export const DeskLaw = memo(function DeskLaw({ id, data, selected }: NodeProps<N
               ? ""
               : "shadow-[0_0_44px_-8px_rgb(255_107_94/0.5)]",
         )}
-        style={{ transform: `rotate(${tilt(id)}deg)` }}
+        style={{ transform: `rotate(${desk.mode === "tree" ? 0 : tilt(id)}deg)` }}
       >
         <Ports />
         <div className={clsx("desk-far-face gap-1.5 px-4", data.clean ? "bg-[#17213f]" : "bg-[#13245a]")} aria-hidden>
@@ -409,7 +409,7 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
           selected ? "shadow-[0_0_0_3px_rgb(255_216_107/0.9),0_24px_50px_-18px_rgb(0_0_0/0.7)]" : "shadow-[0_18px_40px_-18px_rgb(0_0_0/0.65)]",
           busy && "animate-pulse",
         )}
-        style={{ transform: `rotate(${tilt(id)}deg)` }}
+        style={{ transform: `rotate(${desk.mode === "tree" ? 0 : tilt(id)}deg)` }}
       >
         <Ports />
         <div
