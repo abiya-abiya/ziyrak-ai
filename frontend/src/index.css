@@ -318,13 +318,16 @@
       radial-gradient(700px 500px at 0% 100%, rgb(11 127 122 / 0.22), transparent 60%),
       radial-gradient(600px 400px at 100% 0%, rgb(255 216 107 / 0.06), transparent 60%),
       linear-gradient(180deg, #0b1636, #08112a);
+    /* own stacking context: grain and vignette sit at z -1, above this backdrop and under the board */
+    isolation: isolate;
   }
-  /* light grain and a vignette on the canvas only, never on the cards */
+  /* light grain and a vignette on the canvas only, never on the cards. React Flow's own CSS is not
+     in a layer and so outranks these rules; z-index tricks on .react-flow would not hold. */
   .desk-canvas::before {
     content: "";
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: -1;
     pointer-events: none;
     opacity: 0.07;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -333,22 +336,14 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: 4;
+    z-index: -1;
     pointer-events: none;
     box-shadow: inset 0 0 160px 40px rgb(3 8 22 / 0.65);
   }
-  .desk-canvas .react-flow {
-    z-index: 1;
-  }
-  .desk-canvas .react-flow__controls {
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.6);
-  }
   .desk-canvas .react-flow__minimap {
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
-    background: rgb(10 20 48 / 0.85);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
   }
   .desk-canvas .react-flow__node {
     transition: opacity 0.3s;
@@ -376,6 +371,14 @@
   }
   .desk-tool:hover {
     background: rgb(42 82 176 / 0.85);
+  }
+  .desk-tool-accent {
+    color: #0a1430;
+    background: #ffd86b;
+    box-shadow: 0 10px 26px -12px rgb(255 216 107 / 0.7);
+  }
+  .desk-tool-accent:hover {
+    background: #ffe597;
   }
   .desk-zoom {
     display: inline-grid;

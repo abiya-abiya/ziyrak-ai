@@ -17,7 +17,7 @@ import {
 } from "@xyflow/react";
 import type { Connection, Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
-import { Maximize2, Minimize2, Minus, Plus, RotateCcw, Scan, StickyNote } from "lucide-react";
+import { CircleHelp, Maximize2, Minimize2, Minus, Plus, RotateCcw, Scan, StickyNote } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject, WheelEvent } from "react";
 import { toast } from "sonner";
@@ -68,13 +68,14 @@ function descendants(tree: TreeNode, id: string): string[] {
 
 /** Zoom controls with the current scale. It also tells the canvas its zoom: cards switch to their
     big-type face when far, and the labels of strings in focus keep a readable size. */
-function ZoomBar({ canvas, cards }: { canvas: RefObject<HTMLDivElement | null>; cards: { id: string }[] }) {
+function ZoomBar({ canvas, cards, onFar }: { canvas: RefObject<HTMLDivElement | null>; cards: { id: string }[]; onFar: (far: boolean) => void }) {
   const flow = useReactFlow();
   const { zoom } = useViewport();
   const far = zoom < FAR_ZOOM;
+  // the canvas class list belongs to React, so "far" goes up as state rather than a DOM toggle
   useEffect(() => {
-    canvas.current?.classList.toggle("desk-far", far);
-  }, [far, canvas]);
+    onFar(far);
+  }, [far, onFar]);
   useEffect(() => {
     canvas.current?.style.setProperty("--desk-zoom", String(zoom));
   }, [zoom, canvas]);
@@ -93,6 +94,41 @@ function ZoomBar({ canvas, cards }: { canvas: RefObject<HTMLDivElement | null>; 
         <Scan className="size-4" aria-hidden />
       </button>
     </Panel>
+  );
+}
+
+const STRINGS: [string, string, boolean][] = [
+  ["#22c55e", "Tasdiqlangan", false],
+  ["#ef4444", "Rad etilgan", false],
+  ["#ff6b5e", "Kutilmoqda: yuqori", false],
+  ["#f5a623", "Kutilmoqda: örta", false],
+  ["#7da2f0", "Kutilmoqda: past", false],
+  ["rgba(255,255,255,0.55)", "Band keltirgan ikkinçi qonun", true],
+  ["#ffd86b", "Izoh ipi", true],
+];
+
+/** What the colours mean and how to work the desk. */
+function HelpCard() {
+  return (
+    <div className="absolute right-0 top-full z-10 mt-2 w-[300px] rounded-[14px] bg-night/95 p-4 text-[12.5px] leading-snug text-white/85 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)] ring-1 ring-white/15 backdrop-blur">
+      <p className="mb-2 text-[11.5px] font-semibold text-white/55">Iplar</p>
+      <ul className="space-y-1.5">
+        {STRINGS.map(([color, label, dashed]) => (
+          <li key={label} className="flex items-center gap-2.5">
+            <i className="w-7 shrink-0" style={{ borderTop: `2px ${dashed ? "dashed" : "solid"} ${color}` }} aria-hidden />
+            {label}
+          </li>
+        ))}
+      </ul>
+      <p className="mb-2 mt-4 text-[11.5px] font-semibold text-white/55">Boşqaruv</p>
+      <ul className="space-y-1.5">
+        <li>Kartani bosing: tepasida amallar çiqadi. Ikki marta bossangiz oçiladi.</li>
+        <li>Ipni bosing, keyin qayçi bilan uzing.</li>
+        <li>Karta çetidagi sariq nuqtadan qonunga torting: yangi ip.</li>
+        <li>Ctrl + ğildirak yoki pastdagi +/−: kattalaştiriş.</li>
+        <li>F: butun ekran. Esc: çiqiş.</li>
+      </ul>
+    </div>
   );
 }
 
@@ -139,6 +175,8 @@ function DeskInner(props: DeskProps) {
   const [animating, setAnimating] = useState(false);
   const [fitToken, setFitToken] = useState(0);
   const [wheelHint, setWheelHint] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [far, setFar] = useState(false);
   const hintTimer = useRef<number | undefined>(undefined);
   // camera rules: fit by itself only until the inspector moves the view; then only on request
   const auto = useRef(true);
@@ -369,7 +407,16 @@ function DeskInner(props: DeskProps) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (e.key === "Escape" && help) {
+        setHelp(false);
+        return;
+      }
       if (e.key === "Escape" && focusMode) setFocus(false);
+      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setFocus(!focusMode);
+        return;
+      }
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       const sel = edges.find((x) => x.selected);
       if (sel?.data?.cuttable) {
@@ -379,7 +426,7 @@ function DeskInner(props: DeskProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [edges, cutEdge, focusMode, setFocus]);
+  }, [edges, cutEdge, focusMode, setFocus, help]);
 
   const actions: DeskActions = {
     rootId: root,
@@ -484,6 +531,7 @@ function DeskInner(props: DeskProps) {
         className={clsx(
           "desk-canvas overflow-hidden",
           animating && "desk-animating",
+          far && "desk-far",
           focusMode ? "fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", props.className),
         )}
         onWheel={onWheel}
@@ -512,6 +560,7 @@ function DeskInner(props: DeskProps) {
           onNodeClick={onNodeClick}
           onEdgeClick={() => setSelected(null)}
           onPaneClick={() => {
+            setHelp(false);
             setSelected(null);
             props.onSelectNode?.(null);
           }}
@@ -528,61 +577,55 @@ function DeskInner(props: DeskProps) {
           connectionLineStyle={{ stroke: "#ffd86b", strokeWidth: 2.5, strokeDasharray: "6 6" }}
         >
           <Background variant={BackgroundVariant.Dots} gap={26} size={1.4} color="rgba(255,255,255,0.10)" />
-          <Panel position="top-left" className="!m-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={reset} className="desk-tool">
-              <RotateCcw className="size-4" aria-hidden /> Asl holga
-            </button>
-            <button type="button" onClick={addNote} className="desk-tool">
-              <StickyNote className="size-4" aria-hidden /> Izoh
-            </button>
-            <div className="flex items-center gap-1 rounded-full bg-night/80 p-1 ring-1 ring-white/15 backdrop-blur" role="group" aria-label="Filtr">
-              {filters.map(([key, label, dot]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFilter(key)}
-                  aria-pressed={filter === key}
-                  className={clsx(
-                    "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors",
-                    filter === key ? "bg-white text-night" : "text-white/75 hover:text-white",
-                  )}
-                >
-                  <span className={clsx("size-2 rounded-full", dot)} aria-hidden />
-                  {label}
-                </button>
-              ))}
+          <Panel position="top-left" className="pointer-events-none !m-3 flex flex-wrap items-start gap-2" style={{ right: 0 }}>
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+              <button type="button" onClick={reset} className="desk-tool">
+                <RotateCcw className="size-4" aria-hidden /> Asl holga
+              </button>
+              <button type="button" onClick={addNote} className="desk-tool">
+                <StickyNote className="size-4" aria-hidden /> Izoh
+              </button>
+              <div className="flex items-center gap-1 rounded-full bg-night/80 p-1 ring-1 ring-white/15 backdrop-blur" role="group" aria-label="Filtr">
+                {filters.map(([key, label, dot]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilter(key)}
+                    aria-pressed={filter === key}
+                    className={clsx(
+                      "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors",
+                      filter === key ? "bg-white text-night" : "text-white/75 hover:text-white",
+                    )}
+                  >
+                    <span className={clsx("size-2 rounded-full", dot)} aria-hidden />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {focusMode && props.title && (
+                <span className="max-w-[34vw] truncate rounded-full bg-night/80 px-4 py-2 text-[13.5px] font-semibold text-white ring-1 ring-white/15 backdrop-blur">
+                  {props.title}
+                </span>
+              )}
             </div>
-            <button type="button" onClick={() => setFocus(!focusMode)} className="desk-tool" title={focusMode ? "Esc" : "Butun ekran"}>
-              {focusMode ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
-              {focusMode ? "Kiçraytiriş" : "Iş stoli"}
-            </button>
-            {focusMode && props.title && (
-              <span className="pointer-events-none ml-1 max-w-[36vw] truncate rounded-full bg-night/80 px-4 py-2 text-[13.5px] font-semibold text-white ring-1 ring-white/15 backdrop-blur">
-                {props.title}
-              </span>
-            )}
+            {/* full size and the legend live apart from the tools, so nothing ever covers them */}
+            <div className="pointer-events-auto relative ml-auto flex items-center gap-2">
+              <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="desk-tool">
+                <CircleHelp className="size-4" aria-hidden /> Belgilar
+              </button>
+              <button
+                type="button"
+                onClick={() => setFocus(!focusMode)}
+                className="desk-tool desk-tool-accent"
+                title={focusMode ? "Kiçraytiriş (Esc)" : "Butun ekran (F)"}
+              >
+                {focusMode ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+                {focusMode ? "Kiçraytiriş" : "Iş stoli"}
+              </button>
+              {help && <HelpCard />}
+            </div>
           </Panel>
-          <Panel position="bottom-center" className="pointer-events-none !mb-3 hidden rounded-full bg-night/80 px-4 py-1.5 text-[12px] text-white/75 ring-1 ring-white/15 backdrop-blur lg:block">
-            Kartani tanlang: tepasida amallar çiqadi. Ipni tanlab, qayçi bilan uzing. Yangi ip: karta çetidagi sariq nuqtadan torting.
-          </Panel>
-          <Panel position="top-right" className="pointer-events-none !m-3 hidden flex-col gap-1.5 rounded-[12px] bg-night/70 p-3 text-[11.5px] text-white/80 ring-1 ring-white/15 backdrop-blur md:flex">
-            <span className="flex items-center gap-2">
-              <i className="h-0.5 w-6 rounded bg-verdict-green" /> Tasdiqlangan
-            </span>
-            <span className="flex items-center gap-2">
-              <i className="h-0.5 w-6 rounded bg-verdict-red" /> Rad etilgan
-            </span>
-            <span className="flex items-center gap-2">
-              <i className="h-0.5 w-6 rounded bg-[#ff6b5e]" /> Kutilmoqda, yuqori
-            </span>
-            <span className="flex items-center gap-2">
-              <i className="h-0.5 w-6 rounded bg-[#f5a623]" /> Kutilmoqda, örta
-            </span>
-            <span className="flex items-center gap-2">
-              <i className="h-0.5 w-6 rounded border-t-2 border-dashed border-saffron" /> Izoh ipi
-            </span>
-          </Panel>
-          <ZoomBar canvas={wrapRef} cards={cards} />
+          <ZoomBar canvas={wrapRef} cards={cards} onFar={setFar} />
           <MiniMap
             pannable
             zoomable
@@ -604,7 +647,10 @@ function DeskInner(props: DeskProps) {
                           : "#ff6b5e"
                       : "#e8eefa"
             }
-            maskColor="rgba(10,20,48,0.6)"
+            bgColor="#0e1a3d"
+            maskColor="rgba(3,8,22,0.55)"
+            maskStrokeColor="#ffd86b"
+            maskStrokeWidth={3}
           />
         </ReactFlow>
         <div
