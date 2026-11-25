@@ -1,0 +1,121 @@
+# Ziyrak AI
+
+AI review of digital-platform offers and contracts against Uzbek law, built for the Competition Committee hackathon (Track 5, AI for Digital Markets).
+
+Ziyrak AI takes a platform's public offer, seller agreement or privacy policy (a URL or a file), splits it into clauses, finds the matching articles in five Uzbek laws, and flags unfair clauses with a category, the violated article, a severity and a short rationale. It tracks new editions of each document and checks the rule that a dominant platform must publish changes at least 15 days before they take effect. The inspector confirms or rejects every finding, and the confirmed ones become a directive draft (DOCX). The system only proposes; the inspector decides.
+
+## How it works
+
+```
+URL or file ──> text ──> clauses ──> triage (Claude Haiku) ──> law retrieval (BM25 + anchors)
+                                              │                              │
+                                              └──> classify (Claude Sonnet) <┘
+                                                         │
+                         validation: only retrieved articles, only profile categories, exact quote
+                                                         │
+                       findings ──> inspector review ──> directive draft (DOCX)
+versions ──> diff + 15-day notice check
+```
+
+- **Core** (`ziyrak/`, framework-free Python): ingestion, segmentation, 1995→2026 alphabet conversion, version diff, document profiles, law corpus and retrieval, LLM layer with response recording and replay, analysis pipeline, directive generator, benchmark.
+- **Backend** (`backend/`, Django + Django REST Framework): storage, REST API, OpenAPI schema for the Fair Tech integration, admin, background analysis.
+- **Frontend** (`frontend/`, React + Vite + Tailwind): document list, the annotated document reader with findings and review, version diff with the 15-day check, directive preview, statistics. All visible Uzbek text uses the 2026 alphabet.
+
+## Quick start
+
+Requirements: Python 3.11+, Node 20+.
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate            # Windows; on macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env              # add ANTHROPIC_API_KEY to use Claude; leave it empty for the free keyword mode
+
+cd frontend && npm install && npm run build && cd ..
+cd backend
+python manage.py migrate
+python manage.py seed_demo --analyze   # loads the demo documents and analyzes them
+python manage.py runserver             # open http://127.0.0.1:8000
+```
+
+For UI development run `npm run dev` in `frontend/` (http://127.0.0.1:5173, API calls are proxied to Django).
+
+### LLM modes
+
+| Mode | When | Cost |
+|---|---|---|
+| Keyword mode | no `ANTHROPIC_API_KEY`, or `ZIYRAK_FAKE_LLM=1` | free; profile keywords, used as the benchmark baseline |
+| Claude | key set in `.env` | Haiku triages every clause, Sonnet classifies the suspicious ones; a typical offer costs a few cents |
+
+Models are pinned in `ziyrak/config.py` (`claude-haiku-5-5`, `claude-sonnet-5-5`). Every Claude answer is saved under `data/runs/`, so repeated analysis of the same text costs nothing and a benchmark run can be replayed offline.
+
+## API
+
+The REST API is under `/api/`; the interactive OpenAPI page is at `/api/docs/` and the schema at `/api/schema/`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/documents` | add a document from `url` or `file` (exactly one) |
+| GET | `/api/documents` | list documents with the latest version |
+| POST | `/api/documents/{id}/versions` | add a version from text (`effective_date` optional) |
+| POST | `/api/documents/{id}/refresh` | fetch the URL again |
+| GET | `/api/documents/{id}/diff?from_id&to_id` | clause-level diff and 15-day notice |
+| POST | `/api/versions/{id}/analyze` | start the analysis (`?sync=1` waits) |
+| GET | `/api/versions/{id}/findings` | findings with clause text and cited articles |
+| POST | `/api/findings/{id}/review` | `{"decision": "confirmed" \| "rejected" \| "pending", "note": ""}` |
+| GET | `/api/versions/{id}/directive.docx` | directive draft |
+| GET | `/api/stats` | totals per category, company, severity, decision, and the benchmark |
+
+## Benchmark
+
+`data/gold/clauses.jsonl` has 200 labelled clauses (97 synthetic with known labels, 103 real clauses labelled as a draft and waiting for the lawyer's review; see `data/gold/README.md`).
+
+```bash
+python scripts/bench.py --baseline          # keyword baseline, free
+python scripts/bench.py --run               # Claude run, costs money, records answers in data/runs/
+python scripts/bench.py --replay data/runs/<run>   # recompute from recorded answers, no API calls
+```
+
+Results are written to `docs/benchmark.md` and `docs/benchmark.json` and shown on the Statistics page. Current keyword baseline: precision 0.44, recall 0.54, F1 0.49.
+
+## Data
+
+- **Laws** (`data/laws/`): official Uzbek (Latin) texts from lex.uz, split into articles by `scripts/build_law_corpus.py`: Competition (O‘RQ-850), Consumer rights (221-I), E-commerce (O‘RQ-792), Advertising (O‘RQ-776), Personal data (O‘RQ-547).
+- **Documents** (`data/docs/`): public offers and policies, with older editions from the Internet Archive, collected by `scripts/collect_docs.py`. The seller agreement of "Namuna Market" is a synthetic sample: the company does not exist.
+- **Watcher**: `python scripts/watch.py` checks the URLs in `data/watchlist.yaml` and stores new editions; schedule it daily.
+
+## Tests
+
+```bash
+pytest -q                 # core, API, store, benchmark, watcher, UI alphabet check
+cd frontend && npm test   # UI logic
+```
+
+Tests never call the paid API.
+
+## Layout
+
+```
+ziyrak/      core package          backend/   Django project (config/, core/)
+frontend/    React app             scripts/   corpus, collection, benchmark, watcher
+data/        laws, documents, gold docs/      benchmark, roadmap, rules
+tests/       pytest suite
+```
+
+## Privacy and limits
+
+- No personal data is needed for the analysis; demo documents are public or synthetic.
+- API keys live only in `.env` (git-ignored).
+- Findings are proposals. Each one shows the quoted clause and the cited article text, and nothing reaches a directive without the inspector's decision.
+
+See `docs/roadmap.md` for the deployment plan.
+
+---
+
+## Qisqaça (özbekça)
+
+Ziyrak AI raqamli platformalarning ofertalari va şartnomalarini Özbekiston qonunlari bilan soliştiradi. Hujjat bandlarga ajratiladi, har bir band uçun mos qonun moddasi topiladi, AI adolatsiz bandlarni toifa, modda, jiddiylik va asos bilan belgilaydi. Tizim hujjatning yangi tahrirlarini kuzatadi va ustun mavqedagi platforma şartlar özgarişini 15 kun oldin eʼlon qilganini tekşiradi. Inspektor har bir topilmani tasdiqlaydi yoki rad etadi, tasdiqlanganlari körsatma loyihasiga (DOCX) kiradi. Yakuniy qaror doim inspektorda.
+
+Işga tuşiriş: yuqoridagi "Quick start" bölimidagi buyruqlar. API kaliti bölmasa, tizim bepul kalit söz rejimida işlaydi.
+
+Ziyrak AI team
