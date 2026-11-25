@@ -311,8 +311,15 @@ class VersionDetailView(APIView):
     def get(self, request, version_id: int):
         v = _get(m.Version, version_id)
         out = _version_json(v)
-        out["document"] = {"id": v.document_id, "company": v.document.company, "title": v.document.title,
-                           "profile": v.document.profile, "url": v.document.url}
+        d = v.document
+        out["document"] = {
+            "id": d.id,
+            "company": d.company,
+            "title": d.title,
+            "profile": d.profile,
+            "url": d.url,
+            "collection": {"id": d.collection_id, "name": d.collection.name} if d.collection_id else None,
+        }
         return Response(out)
 
 
@@ -614,3 +621,57 @@ class CollectionDetailView(APIView):
     def delete(self, request, collection_id: int):
         _get(m.Collection, collection_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ------------------------------------------------------------ inspector desk
+
+
+class LawRefsSerializer(serializers.Serializer):
+    law_refs = serializers.ListField(child=serializers.CharField(max_length=80), allow_empty=True)
+
+
+class FindingLawsView(APIView):
+    """Replace the articles a finding cites (the inspector cuts or draws strings on the board)."""
+
+    @extend_schema(request=LawRefsSerializer)
+    def post(self, request, finding_id: int):
+        f = _get(m.Finding, finding_id)
+        ser = LawRefsSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        refs = list(dict.fromkeys(ser.validated_data["law_refs"]))
+        library.ensure_builtin()
+        unknown = [r for r in refs if library.article(r) is None]
+        if unknown:
+            return Response({"detail": f"Bunday modda yöq: {', '.join(unknown)}"}, status=status.HTTP_400_BAD_REQUEST)
+        f.law_refs = refs
+        f.save(update_fields=["law_refs"])
+        f.refresh_from_db()
+        return Response(_finding_json(f))
+
+
+class CompanyGraphView(APIView):
+    """A company's documents with the findings of their latest versions, for the company board."""
+
+    def get(self, request, name: str):
+        docs = list(m.Document.objects.filter(company=name).order_by("title"))
+        if not docs:
+            raise Http404
+        out = []
+        for d in docs:
+            v = d.versions.order_by("-fetched_at", "-id").first()
+            findings = (
+                [_finding_json(f) for f in m.Finding.objects.filter(version=v).select_related("clause")] if v else []
+            )
+            out.append(
+                {
+                    "id": d.id,
+                    "title": d.title,
+                    "profile": d.profile,
+                    "profile_title": load_profile(d.profile).title if d.profile in list_profiles() else d.profile,
+                    "collection": {"id": d.collection_id, "name": d.collection.name} if d.collection_id else None,
+                    "version_id": v.id if v else None,
+                    "fetched_at": v.fetched_at if v else None,
+                    "findings": findings,
+                }
+            )
+        return Response({"company": name, "documents": out})
