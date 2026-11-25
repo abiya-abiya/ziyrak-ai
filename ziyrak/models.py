@@ -70,3 +70,7 @@ class Profile(BaseModel):
     categories: list[str]
     laws: list[str]
     hints: str
+    # category -> phrases for the keyword baseline and the demo fake LLM
+    keywords: dict[str, list[str]] = Field(default_factory=dict)
+    # category -> law ids always offered to the LLM for that category
+    anchors: dict[str, list[str]] = Field(default_factory=dict)
