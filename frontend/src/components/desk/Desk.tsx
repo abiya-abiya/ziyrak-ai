@@ -21,7 +21,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { Decision } from "../../lib/types";
-import { Girih } from "../fx";
 import { DeskContext } from "./context";
 import type { CutAt, DeskActions, DeskString } from "./context";
 import { COLOR, deskEdgeTypes } from "./edges";
@@ -29,6 +28,8 @@ import type { DeskEdgeData } from "./edges";
 import { NODE_SIZE, deskNodeTypes } from "./nodes";
 import { lineage, radialFrom, radialTree, ringRadii, sectors, tidyTree } from "./tree";
 import { FAR_ZOOM, WheelHint, ZoomBar, useFullSize, useSoftWheel, useZoomSteps } from "../flow/camera";
+import { CanvasBackdrop } from "../flow/CanvasBackdrop";
+import type { CanvasTone } from "../flow/CanvasBackdrop";
 import type { TreeNode } from "./tree";
 
 type DeskEdge = Edge<DeskEdgeData>;
@@ -114,6 +115,8 @@ export interface DeskProps {
   defaultCollapsed?: string[];
   title?: string;
   className?: string;
+  /** colours of the sky behind the graph */
+  tone?: CanvasTone;
   decisionOf?: (nodeId: string) => Decision | null;
   onDecide?: (nodeId: string, decision: Decision) => void;
   onCutEdge?: (edge: DeskEdge) => void;
@@ -581,7 +584,7 @@ function DeskInner(props: DeskProps) {
           focusMode ? "desk-enter fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", props.className),
         )}
       >
-        <Girih opacity={0.05} />
+        <CanvasBackdrop tone={props.tone} />
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -630,7 +633,9 @@ function DeskInner(props: DeskProps) {
           connectionRadius={40}
           connectionLineStyle={{ stroke: "#ffd86b", strokeWidth: 2.5, strokeDasharray: "6 6" }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={26} size={1.4} color="rgba(255,255,255,0.10)" />
+          {/* the graph's own grid: fine dots and a saffron registration cross every sixth step */}
+          <Background id="fine" variant={BackgroundVariant.Dots} gap={26} size={1.3} color="rgba(255,255,255,0.11)" />
+          <Background id="marks" variant={BackgroundVariant.Cross} gap={156} size={9} lineWidth={1} color="rgba(255,216,107,0.22)" />
           <Panel position="top-left" className="pointer-events-none !m-3 flex flex-wrap items-start gap-2" style={{ right: 0 }}>
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               <button type="button" onClick={reset} className="desk-tool">

@@ -63,6 +63,8 @@ The app shows its data as an investigation board: documents, clauses and law art
 
 Every app page opens with a night band that carries its subject as a small 3D object (three.js): sheets of paper for Hujjatlar, a network of laws for Kolleksiyalar, a lens for Tahlil, a timeline of editions for Özgarişlar, the khatam seal for Körsatma, a bar chart for Statistika and towers for a company. The page body sits on a slow mesh of brand colours with fine grain. The landing page keeps its first screen; its later sections get the mesh, a dot field and corner glows, and the closing section shows the network and the seal over a grid floor. three.js loads only when the page is idle (or, on the landing page, when the reader scrolls near it), draws only while on screen, stays still for readers who prefer reduced motion, and falls back to the drawn motif without WebGL.
 
+Every graph (the desk on Tahlil and company pages, the documents map, collections and editions) sits on a night sky in its page's colours: a slow nebula, two layers of stars that drift slower than the graph when it pans and zooms, a faint girih, a soft light under the pointer, grain and a vignette. The graph's own fine dot grid and saffron registration crosses move one to one with the cards.
+
 ### Inspector's desk
 
 The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interactive radial boards:

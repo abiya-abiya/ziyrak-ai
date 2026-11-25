@@ -309,6 +309,7 @@ export function ChangesPage() {
       {header}
       {list.length > 0 && (
         <Board
+          tone="dawn"
           nodes={chain.nodes}
           edges={chain.edges}
           minimap={false}

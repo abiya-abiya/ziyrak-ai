@@ -235,6 +235,7 @@ export function CollectionsPage() {
             </div>
           ) : (
             <Board
+              tone="cobalt"
               nodes={graph.nodes}
               edges={graph.edges}
               className="h-[640px]"

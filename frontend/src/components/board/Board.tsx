@@ -7,6 +7,8 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WheelHint, ZoomBar, useFullSize, useSoftWheel, useZoomSteps } from "../flow/camera";
+import { CanvasBackdrop } from "../flow/CanvasBackdrop";
+import type { CanvasTone } from "../flow/CanvasBackdrop";
 import { edgeTypes } from "./edges";
 import { nodeTypes } from "./nodes";
 
@@ -56,6 +58,8 @@ interface BoardProps {
   className?: string;
   children?: ReactNode;
   minimap?: boolean;
+  /** colours of the sky behind the graph */
+  tone?: CanvasTone;
 }
 
 export function Board(props: BoardProps) {
@@ -66,7 +70,7 @@ export function Board(props: BoardProps) {
   );
 }
 
-function BoardFlow({ nodes: input, edges, onNodeClick, focusId, className, children, minimap = true }: BoardProps) {
+function BoardFlow({ nodes: input, edges, onNodeClick, focusId, className, children, minimap = true, tone = "teal" }: BoardProps) {
   const { nodes, onNodesChange } = useDraggable(input);
   const flow = useReactFlow();
   const wrap = useRef<HTMLDivElement>(null);
@@ -95,6 +99,7 @@ function BoardFlow({ nodes: input, edges, onNodeClick, focusId, className, child
         full ? "desk-enter fixed inset-0 z-[70] rounded-none" : clsx("relative rounded-[var(--radius-panel)] ring-1 ring-black/10", className),
       )}
     >
+      <CanvasBackdrop tone={tone} />
       <ReactFlow
         nodes={nodes}
         onNodesChange={onNodesChange}
@@ -114,7 +119,8 @@ function BoardFlow({ nodes: input, edges, onNodeClick, focusId, className, child
         preventScrolling={full}
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color="rgba(255,255,255,0.14)" />
+        <Background id="fine" variant={BackgroundVariant.Dots} gap={22} size={1.3} color="rgba(255,255,255,0.12)" />
+        <Background id="marks" variant={BackgroundVariant.Cross} gap={132} size={9} lineWidth={1} color="rgba(255,216,107,0.2)" />
         <ZoomBar canvas={wrap} full={full} onFull={() => setFull(!full)} onZoom={stepZoom} onFit={fitAll} />
         {minimap && (
           <MiniMap

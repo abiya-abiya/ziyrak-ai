@@ -76,6 +76,7 @@ export function CompanyPage() {
         </div>
       ) : (
         <Desk
+          tone="gold"
           storageKey={`ziyrak.desk.company.${company}`}
           rootId="company"
           nodes={desk.nodes}

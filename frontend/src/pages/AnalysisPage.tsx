@@ -727,6 +727,7 @@ export function AnalysisPage() {
         <div className="order-2 lg:order-1">
           {view === "board" ? (
             <Desk
+              tone="cobalt"
               storageKey={`ziyrak.desk.v${v.id}`}
               rootId="doc"
               nodes={desk.nodes}

@@ -257,6 +257,7 @@ export function DocumentsPage() {
       )}
       {view === "map" && !!filtered.length && (
         <Board
+          tone="teal"
           nodes={map.nodes}
           edges={map.edges}
           className="h-[620px]"
