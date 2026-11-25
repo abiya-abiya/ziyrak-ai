@@ -197,3 +197,6 @@ class DjangoStore:
         if info is not None:
             fields["run_info"] = info
         m.Version.objects.filter(id=version_id).update(**fields)
+
+    def run_status(self, version_id: int) -> str:
+        return m.Version.objects.values_list("run_status", flat=True).get(id=version_id)
