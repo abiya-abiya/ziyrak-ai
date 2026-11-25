@@ -1,0 +1,109 @@
+/* Desk strings: centre to centre with a slight sag. A selected cuttable string shows scissors. */
+import { BaseEdge, EdgeLabelRenderer, useInternalNode } from "@xyflow/react";
+import type { Edge, EdgeProps } from "@xyflow/react";
+import clsx from "clsx";
+import { Scissors } from "lucide-react";
+import { memo } from "react";
+import { useDesk } from "./context";
+
+export type DeskTone = "support" | "high" | "medium" | "low" | "confirmed" | "rejected" | "note";
+
+const COLOR: Record<DeskTone, string> = {
+  support: "rgba(255,255,255,0.32)",
+  high: "#ff6b5e",
+  medium: "#f5a623",
+  low: "#7da2f0",
+  confirmed: "#22c55e",
+  rejected: "#ef4444",
+  note: "#ffd86b",
+};
+
+export type DeskEdgeData = {
+  tone: DeskTone;
+  label?: string;
+  cuttable?: boolean;
+  dashed?: boolean;
+  active?: boolean;
+  dim?: boolean;
+  /** a clause's second or later law: drawn quietly until its clause or law is in focus */
+  faint?: boolean;
+};
+
+export const DeskEdge = memo(function DeskEdge({ id, source, target, data, selected }: EdgeProps<Edge<DeskEdgeData, "desk">>) {
+  const desk = useDesk();
+  const s = useInternalNode(source);
+  const t = useInternalNode(target);
+  if (!s || !t) return null;
+  const sx = s.internals.positionAbsolute.x + (s.measured.width ?? 0) / 2;
+  const sy = s.internals.positionAbsolute.y + (s.measured.height ?? 0) / 2;
+  const tx = t.internals.positionAbsolute.x + (t.measured.width ?? 0) / 2;
+  const ty = t.internals.positionAbsolute.y + (t.measured.height ?? 0) / 2;
+  const len = Math.hypot(tx - sx, ty - sy);
+  const mx = (sx + tx) / 2;
+  const my = (sy + ty) / 2 + Math.min(46, len * 0.09);
+  const path = `M${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`;
+  // label sits on the curve's midpoint
+  const lx = 0.25 * sx + 0.5 * mx + 0.25 * tx;
+  const ly = 0.25 * sy + 0.5 * my + 0.25 * ty;
+  const tone = data?.tone ?? "support";
+  const strong = tone !== "support";
+  const active = selected || data?.active;
+  const color = COLOR[tone];
+  return (
+    <>
+      {strong && (
+        <path
+          d={path}
+          fill="none"
+          stroke={color}
+          strokeOpacity={data?.dim ? 0.05 : active ? 0.5 : 0.2}
+          strokeWidth={active ? 12 : 8}
+          style={{ filter: "blur(4px)" }}
+        />
+      )}
+      <BaseEdge
+        id={id}
+        path={path}
+        interactionWidth={22}
+        className={clsx(active && strong && !data?.dashed && "string-flow")}
+        style={{
+          stroke: color,
+          strokeWidth: strong ? (active ? 3.2 : 2.2) : 1.4,
+          strokeDasharray: data?.dashed ? "7 7" : undefined,
+          opacity: data?.dim ? 0.18 : data?.faint && !active ? 0.38 : 1,
+          transition: "opacity .3s, stroke .3s",
+        }}
+      />
+      {(data?.label || (selected && data?.cuttable)) && (
+        <EdgeLabelRenderer>
+          <div
+            className="nodrag nopan absolute flex items-center gap-1"
+            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all", opacity: data?.dim ? 0.25 : data?.faint && !active ? 0.5 : 1 }}
+          >
+            {data?.label && (
+              <span
+                className={clsx(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold shadow-[0_6px_16px_-6px_rgb(0_0_0/0.6)]",
+                  active ? "bg-saffron text-night" : "bg-night/90 text-white/85 ring-1 ring-white/15",
+                )}
+              >
+                {data.label}
+              </span>
+            )}
+            {selected && data?.cuttable && (
+              <button
+                type="button"
+                onClick={() => desk.cutEdge(id)}
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-verdict-red px-2.5 text-[11.5px] font-semibold text-white shadow-[0_8px_20px_-8px_rgb(0_0_0/0.7)] hover:brightness-110"
+              >
+                <Scissors className="size-3.5" aria-hidden /> Uziş
+              </button>
+            )}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+});
+
+export const deskEdgeTypes = { desk: DeskEdge };

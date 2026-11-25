@@ -303,6 +303,85 @@
   }
 }
 
+@theme {
+  --color-verdict-green: #16a34a;
+  --color-verdict-green-50: #e7f8ee;
+  --color-verdict-red: #dc2626;
+  --color-verdict-red-50: #fdecec;
+}
+
+@layer components {
+  /* ---------------------------------------------------- inspector's desk canvas */
+  .desk-canvas {
+    background:
+      radial-gradient(900px 700px at 50% 45%, rgb(42 82 176 / 0.28), transparent 65%),
+      radial-gradient(700px 500px at 0% 100%, rgb(11 127 122 / 0.22), transparent 60%),
+      radial-gradient(600px 400px at 100% 0%, rgb(255 216 107 / 0.06), transparent 60%),
+      linear-gradient(180deg, #0b1636, #08112a);
+  }
+  /* light grain and a vignette on the canvas only, never on the cards */
+  .desk-canvas::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .desk-canvas::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    box-shadow: inset 0 0 160px 40px rgb(3 8 22 / 0.65);
+  }
+  .desk-canvas .react-flow {
+    z-index: 1;
+  }
+  .desk-canvas .react-flow__controls {
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  }
+  .desk-canvas .react-flow__minimap {
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgb(10 20 48 / 0.85);
+  }
+  .desk-canvas .react-flow__node {
+    transition: opacity 0.3s;
+  }
+  .desk-canvas .react-flow__node.desk-dim {
+    opacity: 0.22;
+  }
+  .desk-animating .react-flow__node {
+    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s;
+  }
+  .desk-tool {
+    display: inline-flex;
+    height: 2.25rem;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    padding: 0 0.9rem;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    background: rgb(10 20 48 / 0.8);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+    backdrop-filter: blur(8px);
+    transition: background 0.2s;
+  }
+  .desk-tool:hover {
+    background: rgb(42 82 176 / 0.85);
+  }
+  .desk-root .card-pin::before {
+    background: radial-gradient(circle at 35% 35%, #fff3c4, #f2b631 70%);
+  }
+}
+
 @keyframes hero-pulse {
   0%,
   100% {
