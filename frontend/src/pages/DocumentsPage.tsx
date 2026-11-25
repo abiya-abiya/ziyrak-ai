@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { FilePlus2, Globe, Search, Upload } from "lucide-react";
+import type { Edge, Node } from "@xyflow/react";
+import { FilePlus2, Globe, List, Network, Search, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AddDocumentDialog } from "../components/AddDocumentDialog";
-import { Button, EmptyState, ErrorNote, Input, PageHeader, Spinner } from "../components/ui";
+import { Board } from "../components/board/Board";
+import { radialLayout } from "../components/board/layout";
+import { PageHero } from "../components/PageHero";
+import { EmptyState, ErrorNote, Input, Spinner } from "../components/ui";
 import { KpiRow } from "../components/widgets";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
@@ -108,10 +112,62 @@ function Row({ d }: { d: DocumentRow }) {
   );
 }
 
+function buildMap(docs: DocumentRow[]): { nodes: Node[]; edges: Edge[] } {
+  const groups = new Map<string, { id: number | null; name: string; docs: DocumentRow[] }>();
+  for (const d of docs) {
+    const key = String(d.collection?.id ?? "none");
+    if (!groups.has(key)) groups.set(key, { id: d.collection?.id ?? null, name: d.collection?.name ?? "Kolleksiyasiz", docs: [] });
+    groups.get(key)!.docs.push(d);
+  }
+  const nodes: Node[] = [];
+  const edges: Edge[] = [];
+  [...groups.values()].forEach((g, gi) => {
+    const cx = gi * 820;
+    const hubId = `hub-${g.id ?? "none"}`;
+    const unfair = g.docs.reduce((n, d) => n + (d.latest_version?.findings.unfair ?? 0), 0);
+    nodes.push({
+      id: hubId,
+      type: "hub",
+      position: { x: cx - 95, y: -95 },
+      data: { name: g.name, caption: [`${g.docs.length} hujjat`, `${unfair} adolatsiz band`] },
+    });
+    const ids = g.docs.map((d) => `doc-${d.id}`);
+    const pos = radialLayout({ x: cx, y: 0 }, ids, 300);
+    g.docs.forEach((d) => {
+      const id = `doc-${d.id}`;
+      const v = d.latest_version;
+      nodes.push({
+        id,
+        type: "doc",
+        position: { x: pos[id].x - 125, y: pos[id].y - 55 },
+        data: {
+          company: d.company,
+          title: d.title,
+          subtitle: d.profile_title,
+          unfair: v?.findings.unfair ?? 0,
+          high: v?.findings.high ?? 0,
+          synthetic: d.synthetic,
+        },
+      });
+      edges.push({
+        id: `e-${id}`,
+        source: hubId,
+        target: id,
+        type: "floating",
+        data: { tone: (v?.findings.unfair ?? 0) > 0 ? "violation" : "turquoise" },
+      });
+    });
+  });
+  return { nodes, edges };
+}
+
 export function DocumentsPage() {
   const docs = useQuery({ queryKey: ["documents"], queryFn: api.documents, refetchInterval: 8000 });
   const [query, setQuery] = useState("");
   const [profile, setProfile] = useState<string>("all");
+  const [view, setView] = useState<"map" | "list">("map");
+  const navigate = useNavigate();
+  const { select } = useSelection();
   const profiles = useMemo(() => {
     const seen = new Map<string, string>();
     for (const d of docs.data ?? []) seen.set(d.profile, d.profile_title);
@@ -126,17 +182,19 @@ export function DocumentsPage() {
   const add = (
     <AddDocumentDialog
       trigger={
-        <Button variant="primary" icon={<FilePlus2 className="size-4" aria-hidden />}>
-          Hujjat qöşiş
-        </Button>
+        <button className="btn-shine inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-saffron to-saffron-deep px-5 text-[14px] font-semibold text-night">
+          <FilePlus2 className="size-4" aria-hidden /> Hujjat qöşiş
+        </button>
       }
     />
   );
+  const map = useMemo(() => buildMap(filtered), [filtered]);
   return (
     <>
-      <PageHeader
+      <PageHero
+        motif="papers"
         title="Hujjatlar"
-        lead="Kuzatuvdagi ofertalar, sotuvçi şartnomalari va maxfiylik siyosatlari. Hujjatni oçib, bandlarini qonun bilan soliştiring."
+        lead="Kuzatuvdagi ofertalar, sotuvçi şartnomalari va maxfiylik siyosatlari. Har bir hujjat öz kolleksiyasi atrofida turadi: kartani bosib, tahlilni oçing."
         actions={add}
       />
       <KpiRow />
@@ -151,6 +209,27 @@ export function DocumentsPage() {
               className="pl-9"
               aria-label="Hujjatlarni qidiriş"
             />
+          </div>
+          <div role="tablist" aria-label="Körinişi" className="inline-flex rounded-full bg-sheet p-1 ring-1 ring-rule">
+            {(
+              [
+                ["map", "Xarita", Network],
+                ["list", "Röyxat", List],
+              ] as const
+            ).map(([key, label, Icon]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={view === key}
+                onClick={() => setView(key)}
+                className={clsx(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-medium transition-colors",
+                  view === key ? "grad-tile text-white" : "text-ink-soft hover:text-ink",
+                )}
+              >
+                <Icon className="size-4" aria-hidden /> {label}
+              </button>
+            ))}
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hujjat turi">
             {[["all", "Hammasi"] as [string, string], ...profiles].map(([key, label]) => (
@@ -169,7 +248,28 @@ export function DocumentsPage() {
           </div>
         </div>
       )}
-      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet">
+      {view === "map" && !!filtered.length && (
+        <Board
+          nodes={map.nodes}
+          edges={map.edges}
+          className="h-[620px]"
+          onNodeClick={(_, n) => {
+            if (n.type === "doc") {
+              const d = filtered.find((x) => `doc-${x.id}` === n.id);
+              if (d?.latest_version) {
+                select(d.id, d.latest_version.id);
+                navigate(`/tahlil/${d.latest_version.id}`);
+              }
+            }
+            if (n.type === "hub" && !n.id.endsWith("none")) navigate(`/kolleksiyalar/${n.id.slice(4)}`);
+          }}
+        >
+          <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-night/80 px-3 py-1.5 text-[12.5px] text-white/80 ring-1 ring-white/15 backdrop-blur">
+            Markazda kolleksiya, atrofida u bilan tekşirilgan hujjatlar. Qizil ip: adolatsiz band topilgan.
+          </div>
+        </Board>
+      )}
+      <section className={clsx("overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet", view === "map" && !!filtered.length && "hidden")}>
         {docs.isLoading ? (
           <div className="flex items-center gap-2 p-6 text-ink-soft">
             <Spinner /> Yuklanmoqda

@@ -251,6 +251,80 @@
   }
 }
 
+@layer components {
+  .hero-pulse {
+    animation: hero-pulse 3.2s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .hero-spin {
+    animation: spin 40s linear infinite;
+  }
+  .hero-spin-slow {
+    animation: spin 90s linear infinite;
+  }
+
+  /* ---------------------------------------------------- investigation board */
+  .board {
+    background:
+      radial-gradient(1200px 600px at 20% 0%, rgb(42 82 176 / 0.25), transparent 60%),
+      radial-gradient(900px 500px at 100% 100%, rgb(11 127 122 / 0.22), transparent 60%),
+      var(--color-night);
+  }
+  .board .react-flow__controls {
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  }
+  .board .react-flow__controls-button {
+    background: rgb(255 255 255 / 0.92);
+    border-bottom-color: var(--color-rule);
+  }
+  .board .react-flow__minimap {
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgb(10 20 48 / 0.85);
+  }
+  .card-pin::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 35%, #ff8f84, #b8302b 70%);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.45);
+  }
+  .string-flow {
+    stroke-dasharray: 6 8;
+    animation: string-flow 1.2s linear infinite;
+  }
+}
+
+@keyframes hero-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes string-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
 @keyframes brush-draw {
   from {
     background-size: 0% 68%;

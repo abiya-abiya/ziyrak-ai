@@ -1,10 +1,12 @@
 import type {
   Clause,
+  Collection,
   Decision,
   DiffResult,
   DocumentRow,
   Finding,
   Law,
+  LegalSource,
   Meta,
   Profile,
   Stats,
@@ -28,6 +30,10 @@ export const urls = {
   review: (findingId: number) => `/api/findings/${findingId}/review`,
   law: (id: string) => `/api/laws/${encodeURIComponent(id)}`,
   stats: () => "/api/stats",
+  sources: () => "/api/sources",
+  source: (id: number) => `/api/sources/${id}`,
+  collections: () => "/api/collections",
+  collection: (id: number) => `/api/collections/${id}`,
 };
 
 export class ApiError extends Error {
@@ -89,4 +95,15 @@ export const api = {
     request<Finding>(urls.review(findingId), postJson({ decision, note })),
   law: (id: string) => request<Law>(urls.law(id)),
   stats: () => request<Stats>(urls.stats()),
+  sources: () => request<LegalSource[]>(urls.sources()),
+  source: (id: number) => request<LegalSource>(urls.source(id)),
+  createSource: (form: FormData) => request<LegalSource>(urls.sources(), { method: "POST", body: form }),
+  deleteSource: (id: number) => request<void>(urls.source(id), { method: "DELETE" }),
+  collections: () => request<Collection[]>(urls.collections()),
+  collection: (id: number) => request<Collection>(urls.collection(id)),
+  createCollection: (body: { name: string; description?: string; color?: string; source_ids: number[] }) =>
+    request<Collection>(urls.collections(), postJson(body)),
+  updateCollection: (id: number, body: { name?: string; description?: string; color?: string; source_ids?: number[] }) =>
+    request<Collection>(urls.collection(id), { ...postJson(body), method: "PATCH" }),
+  deleteCollection: (id: number) => request<void>(urls.collection(id), { method: "DELETE" }),
 };

@@ -6,8 +6,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import type { Edge, Node } from "@xyflow/react";
+import { Board } from "../components/board/Board";
 import { ProgressRing } from "../components/fx";
-import { Button, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea } from "../components/ui";
+import { PageHero } from "../components/PageHero";
+import { Button, EmptyState, ErrorNote, Field, Input, Select, Spinner, Textarea } from "../components/ui";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { wordDiff } from "../lib/worddiff";
@@ -198,6 +201,36 @@ function AddVersion({ doc, onAdded }: { doc: DocumentRow; onAdded: (vid: number)
 
 /* ------------------------------------------------------------ page */
 
+function buildChain(list: Version[], pair: [number, number] | null): { nodes: Node[]; edges: Edge[] } {
+  const nodes: Node[] = list.map((v, i) => ({
+    id: `ed-${v.id}`,
+    type: "edition",
+    position: { x: i * 330, y: i % 2 ? 30 : -30 },
+    data: {
+      date: formatDate(v.fetched_at),
+      effective: v.effective_date ? formatDate(v.effective_date) : null,
+      findings: v.findings.unfair,
+      first: i === 0,
+      active: !!pair?.includes(v.id),
+    },
+  }));
+  const edges: Edge[] = list.slice(1).map((v, i) => {
+    const bad = v.notice.ok === false;
+    return {
+      id: `ec-${v.id}`,
+      source: `ed-${list[i].id}`,
+      target: `ed-${v.id}`,
+      type: "string",
+      data: {
+        tone: bad ? "violation" : v.notice.ok ? "turquoise" : "support",
+        active: !!pair?.includes(v.id),
+        label: v.notice.days === null ? "sana körsatilmagan" : `${v.notice.days} kun oldin eʼlon`,
+      },
+    };
+  });
+  return { nodes, edges };
+}
+
 export function ChangesPage() {
   const { docId: param } = useParams();
   const navigate = useNavigate();
@@ -225,9 +258,10 @@ export function ChangesPage() {
   });
 
   const header = (
-    <PageHeader
+    <PageHero
+      motif="timeline"
       title="Özgarişlar"
-      lead="Hujjat tahrirlari orasidagi farq va şartlar özgarişi haqida 15 kun oldin ogohlantiriş qoidasi."
+      lead="Har bir tahrir zanjirdagi tugun. Ip ustida: yangi şartlar kuçga kirişidan neça kun oldin eʼlon qilingani. Qizil ip 15 kunlik qoida buzilganini bildiradi."
       actions={
         docs.data?.length ? (
           <Select
@@ -269,9 +303,22 @@ export function ChangesPage() {
   }
 
   const list = versions.data ?? [];
+  const chain = buildChain(list, pair);
   return (
     <>
       {header}
+      {list.length > 0 && (
+        <Board
+          nodes={chain.nodes}
+          edges={chain.edges}
+          minimap={false}
+          className="mb-6 h-[250px]"
+          onNodeClick={(_, n) => {
+            const idx = list.findIndex((v) => `ed-${v.id}` === n.id);
+            if (idx > 0) setPair([list[idx - 1].id, list[idx].id]);
+          }}
+        />
+      )}
       <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="flex flex-col gap-4">
           <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">

@@ -49,13 +49,23 @@ For UI development run `npm run dev` in `frontend/` (http://127.0.0.1:5173, API 
 
 Models are pinned in `ziyrak/config.py` (`claude-haiku-5-5`, `claude-sonnet-5-5`). Every Claude answer is saved under `data/runs/`, so repeated analysis of the same text costs nothing and a benchmark run can be replayed offline.
 
+## Collections of legal sources
+
+Every document is checked only against the laws of its **collection**.
+
+- **Legal sources** are laws, regulations or internal rules split into articles. The five built-in laws are imported on first use. New sources come from a lex.uz link, a PDF/DOCX/TXT file or pasted text; the text is split by "N-modda" or "Статья N" headings (numbered headings or 1500-character chunks otherwise).
+- **Collections** are saved, named sets of sources ("Kolleksiyalar" page). Choose one when adding a document, or create a new one in the same dialog; the next documents can reuse it.
+- Clauses that contradict a provided article but fit none of the 12 categories are reported as "Boşqa qoidabuziliş" (`X_other_violation`).
+
+The app shows its data as an investigation board: documents, clauses and law articles are cards, and a red string ties each unfair clause to the article it breaks (Hujjatlar map, Kolleksiyalar, Tahlil "Taxta" view, Özgarişlar edition chain).
+
 ## API
 
 The REST API is under `/api/`; the interactive OpenAPI page is at `/api/docs/` and the schema at `/api/schema/`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/documents` | add a document from `url` or `file` (exactly one) |
+| POST | `/api/documents` | add a document from `url` or `file` (exactly one), optional `collection` |
 | GET | `/api/documents` | list documents with the latest version |
 | POST | `/api/documents/{id}/versions` | add a version from text (`effective_date` optional) |
 | POST | `/api/documents/{id}/refresh` | fetch the URL again |
@@ -65,6 +75,10 @@ The REST API is under `/api/`; the interactive OpenAPI page is at `/api/docs/` a
 | POST | `/api/findings/{id}/review` | `{"decision": "confirmed" \| "rejected" \| "pending", "note": ""}` |
 | GET | `/api/versions/{id}/directive.docx` | directive draft |
 | GET | `/api/stats` | totals per category, company, severity, decision, and the benchmark |
+| GET/POST | `/api/sources` | list legal sources / add one from `url`, `file` or `text` |
+| GET/DELETE | `/api/sources/{id}` | articles of a source / delete an uploaded source |
+| GET/POST | `/api/collections` | list / create `{name, description, source_ids}` |
+| GET/PATCH/DELETE | `/api/collections/{id}` | collection with its sources and documents |
 
 ## Benchmark
 

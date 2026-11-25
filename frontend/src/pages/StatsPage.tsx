@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useState } from "react";
 import { AnimatedNumber } from "../components/fx";
-import { EmptyState, ErrorNote, PageHeader, Spinner } from "../components/ui";
+import { PageHero } from "../components/PageHero";
+import { EmptyState, ErrorNote, Spinner } from "../components/ui";
 import { motion } from "motion/react";
 import { api } from "../lib/api";
 import { formatDate, percent } from "../lib/format";
@@ -256,7 +257,11 @@ export function StatsPage() {
 
   return (
     <Tooltip.Provider>
-      <PageHeader title="Statistika" lead="Barça tahlil qilingan hujjatlar böyiça jamlanma. Rad etilgan topilmalar hisobga olinmaydi." />
+      <PageHero
+        motif="chart"
+        title="Statistika"
+        lead="Barça tahlil qilingan hujjatlar böyiça jamlanma: har hujjatning oxirgi tahriri. Rad etilgan topilmalar hisobga olinmaydi."
+      />
       <section className="grid grid-cols-2 divide-rule overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet md:grid-cols-4 md:divide-x">
         {[
           ["Hujjat", s.totals.documents],

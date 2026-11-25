@@ -8,7 +8,8 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { useSelection } from "../lib/selection";
-import { Button, ErrorNote, Field, Input } from "./ui";
+import { CollectionDialog } from "./LibraryDialogs";
+import { Button, ErrorNote, Field, Input, Select } from "./ui";
 
 const ACCEPT = ".pdf,.docx,.html,.htm,.txt,.md";
 
@@ -20,6 +21,10 @@ export function AddDocumentDialog({ trigger }: { trigger: ReactNode }) {
   const [profile, setProfile] = useState("consumer_offer");
   const formRef = useRef<HTMLFormElement>(null);
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: api.profiles, staleTime: Infinity });
+  const collections = useQuery({ queryKey: ["collections"], queryFn: api.collections, enabled: open });
+  const [collectionId, setCollectionId] = useState<number | null>(null);
+  const [newCollection, setNewCollection] = useState(false);
+  const chosen = collectionId ?? collections.data?.[0]?.id ?? null;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { select } = useSelection();
@@ -40,6 +45,7 @@ export function AddDocumentDialog({ trigger }: { trigger: ReactNode }) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.set("profile", profile);
+    if (chosen) fd.set("collection", String(chosen));
     if (source === "url") fd.delete("file");
     else {
       fd.delete("url");
@@ -111,6 +117,26 @@ export function AddDocumentDialog({ trigger }: { trigger: ReactNode }) {
                 ))}
               </div>
             </fieldset>
+
+            <Field label="Kolleksiya" htmlFor="collection" hint="Hujjat faqat şu kolleksiyadagi qonunlar bilan tekşiriladi.">
+              <div className="flex gap-2">
+                <Select
+                  id="collection"
+                  value={chosen ?? ""}
+                  onChange={(e) => setCollectionId(Number(e.target.value))}
+                  className="flex-1"
+                >
+                  {(collections.data ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}: {c.n_sources} manba, {c.n_articles} modda
+                    </option>
+                  ))}
+                </Select>
+                <Button type="button" variant="outline" onClick={() => setNewCollection(true)}>
+                  Yangi kolleksiya
+                </Button>
+              </div>
+            </Field>
 
             <div className="flex flex-col gap-2">
               <div role="tablist" aria-label="Manba" className="inline-flex w-fit rounded-[var(--radius-ctl)] bg-porcelain p-1">
@@ -200,6 +226,7 @@ export function AddDocumentDialog({ trigger }: { trigger: ReactNode }) {
           </form>
         </Dialog.Content>
       </Dialog.Portal>
+      <CollectionDialog open={newCollection} onOpenChange={setNewCollection} onSaved={(c) => setCollectionId(c.id)} />
     </Dialog.Root>
   );
 }

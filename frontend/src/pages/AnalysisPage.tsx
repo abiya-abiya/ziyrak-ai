@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, ExternalLink, FileSearch, Keyboard, MessageSquarePlus, Play, RotateCcw, X } from "lucide-react";
+import type { Edge, Node } from "@xyflow/react";
+import { Check, ExternalLink, FileSearch, FileText, Keyboard, MessageSquarePlus, Network, Play, RotateCcw, Scale, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { Board } from "../components/board/Board";
+import type { StringTone } from "../components/board/edges";
 import { ProgressRing } from "../components/fx";
+import { PageHero } from "../components/PageHero";
 import { LawCitation, SeverityBadge, Stamp } from "../components/review";
 import { Button, EmptyState, ErrorNote, Progress, Select, Spinner, Textarea } from "../components/ui";
 import { api } from "../lib/api";
@@ -504,12 +508,124 @@ function PickDocument() {
   );
 }
 
+/* ---------------------------------------------------------------- board */
+
+function column(ids: string[], x: number, gap: number): Record<string, { x: number; y: number }> {
+  const out: Record<string, { x: number; y: number }> = {};
+  ids.forEach((id, i) => {
+    out[id] = { x, y: (i - (ids.length - 1) / 2) * gap };
+  });
+  return out;
+}
+
+function buildBoard(
+  doc: { company: string; title: string },
+  findings: Finding[],
+  selectedId: number | null,
+): { nodes: Node[]; edges: Edge[] } {
+  const unfair = sortFindings(findings.filter((f) => f.unfair));
+  const fair = findings.length - unfair.length;
+  const lawCount = new Map<string, { label: string; title: string; n: number }>();
+  for (const f of unfair) {
+    for (const l of f.laws) {
+      const prev = lawCount.get(l.id);
+      lawCount.set(l.id, { label: l.label, title: l.title, n: (prev?.n ?? 0) + 1 });
+    }
+  }
+  const clauseIds = unfair.map((f) => `clause-${f.id}`);
+  const lawIds = [...lawCount.keys()].map((id) => `law-${id}`);
+  const cPos = column(clauseIds, 380, 168);
+  const lPos = column(lawIds, 800, 150);
+  const nodes: Node[] = [
+    {
+      id: "doc",
+      type: "doc",
+      position: { x: 0, y: -70 },
+      data: { company: doc.company, title: doc.title, unfair: unfair.length, high: unfair.filter((f) => f.severity === "high").length },
+    },
+  ];
+  const edges: Edge[] = [];
+  for (const f of unfair) {
+    const id = `clause-${f.id}`;
+    nodes.push({
+      id,
+      type: "clause",
+      position: { x: cPos[id].x, y: cPos[id].y - 70 },
+      selected: f.id === selectedId,
+      data: { number: f.clause.number, excerpt: f.quote, severity: f.severity, category: f.category_label, decision: f.decision },
+    });
+    edges.push({ id: `e-doc-${id}`, source: "doc", target: id, type: "string", data: { tone: "support" } });
+    f.laws.forEach((l, li) => {
+      const active = f.id === selectedId;
+      edges.push({
+        id: `e-${id}-${l.id}`,
+        source: id,
+        target: `law-${l.id}`,
+        type: "string",
+        zIndex: active ? 10 : 0,
+        data: {
+          tone: (f.decision === "rejected" ? "support" : (f.severity ?? "violation")) as StringTone,
+          active,
+          label: active && li === 0 ? f.category_label : undefined,
+        },
+      });
+    });
+  }
+  for (const [lawId, info] of lawCount) {
+    const id = `law-${lawId}`;
+    nodes.push({ id, type: "law", position: { x: lPos[id].x, y: lPos[id].y - 55 }, data: { label: info.label, title: info.title, count: info.n } });
+  }
+  if (fair > 0) {
+    nodes.push({ id: "fair", type: "note", position: { x: 0, y: 120 }, data: { text: `yana ${fair} band adolatli deb topildi` } });
+    edges.push({ id: "e-doc-fair", source: "doc", target: "fair", type: "string", data: { tone: "support" } });
+  }
+  return { nodes, edges };
+}
+
+function LawOverlay({ lawId, onClose }: { lawId: string; onClose: () => void }) {
+  const law = useQuery({ queryKey: ["law", lawId], queryFn: () => api.law(lawId) });
+  return (
+    <aside className="absolute left-3 top-14 z-10 w-[380px] max-w-[calc(100%-24px)] overflow-hidden rounded-[14px] bg-sheet shadow-[var(--shadow-overlay)]">
+      <div className="tile-stripe h-1" aria-hidden />
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="flex items-center gap-1.5 text-[12.5px] text-ink-faint">
+            <Scale className="size-3.5 text-cobalt" aria-hidden /> {law.data?.act || law.data?.law_title || "Qonun moddasi"}
+          </p>
+          <button onClick={onClose} className="rounded-md p-1 text-ink-faint hover:bg-ink/5 hover:text-ink" aria-label="Yopiş">
+            <X className="size-4" />
+          </button>
+        </div>
+        {law.isLoading ? (
+          <Spinner className="mt-3" />
+        ) : (
+          <>
+            <h3 className="mt-1 text-[15px] font-semibold leading-snug">
+              {law.data?.article}-modda. {law.data?.title}
+            </h3>
+            <p className="scroll-thin mt-3 max-h-60 overflow-y-auto whitespace-pre-line pr-2 font-serif text-[13.5px] leading-relaxed text-ink">
+              {law.data?.text || law.data?.excerpt}
+            </p>
+            {law.data?.source && (
+              <a href={law.data.source} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:underline">
+                Töliq matn <ExternalLink className="size-3.5" aria-hidden />
+              </a>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 export function AnalysisPage() {
   const { versionId: param } = useParams();
   const vid = param ? Number(param) : null;
   const navigate = useNavigate();
   const { select } = useSelection();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [view, setView] = useState<"board" | "reader">("board");
+  const [lawOpen, setLawOpen] = useState<string | null>(null);
   const lastStatus = useRef<string | null>(null);
   const qc = useQueryClient();
 
@@ -565,6 +681,11 @@ export function AnalysisPage() {
     return m;
   }, [findings.data]);
 
+  const board = useMemo(
+    () => (version.data?.document ? buildBoard(version.data.document, findings.data ?? [], selectedId) : { nodes: [], edges: [] }),
+    [version.data, findings.data, selectedId],
+  );
+
   if (vid === null) {
     return (
       <>
@@ -595,55 +716,87 @@ export function AnalysisPage() {
 
   return (
     <>
-      <header className="mb-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="min-w-0">
-            <p className="text-[14px] text-ink-soft">{doc.company}</p>
-            <h1 className="mt-0.5 text-[28px] font-semibold leading-tight">{doc.title}</h1>
-            {doc.url && (
-              <a
-                href={doc.url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-[13.5px] text-cobalt hover:underline"
-              >
-                <ExternalLink className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{doc.url}</span>
-              </a>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
+      <PageHero
+        motif="lens"
+        kicker={doc.company}
+        title={doc.title}
+        lead={
+          doc.url ? (
+            <a href={doc.url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 truncate text-[13.5px] text-white/70 hover:text-white">
+              <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{doc.url}</span>
+            </a>
+          ) : undefined
+        }
+        actions={
+          <>
             {versions.data && versions.data.length > 1 && (
-              <label className="flex items-center gap-2 text-[13.5px] text-ink-soft">
-                Versiya
-                <Select
-                  value={v.id}
-                  onChange={(e) => navigate(`/tahlil/${e.target.value}`)}
-                  className="h-10 w-auto min-w-40"
-                  aria-label="Versiyani tanlaş"
-                >
-                  {versions.data.map((x, i) => (
-                    <option key={x.id} value={x.id}>
-                      {formatDate(x.fetched_at)}
-                      {i === versions.data!.length - 1 ? " (oxirgi)" : ""}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              <Select value={v.id} onChange={(e) => navigate(`/tahlil/${e.target.value}`)} className="h-10 w-auto min-w-44" aria-label="Versiyani tanlaş">
+                {versions.data.map((x, i) => (
+                  <option key={x.id} value={x.id}>
+                    {formatDate(x.fetched_at)}
+                    {i === versions.data!.length - 1 ? " (oxirgi)" : ""}
+                  </option>
+                ))}
+              </Select>
             )}
             <RunControl version={v} />
-          </div>
-        </div>
+          </>
+        }
+      />
+      <header className="mb-6 flex flex-col gap-4">
         {v.run_status === "partial" && v.run_info?.error && (
           <div className="rounded-[var(--radius-ctl)] border border-amber/25 bg-amber-50 px-4 py-2.5 text-[13.5px] text-amber">
             Tahlil toxtab qoldi: {v.run_info.error}. Davom ettirişda tekşirilgan bandlar qayta yuborilmaydi.
           </div>
         )}
         <Summary findings={findings.data ?? []} version={v} />
+        <div role="tablist" aria-label="Körinişi" className="inline-flex w-fit rounded-full bg-sheet p-1 ring-1 ring-rule">
+          {(
+            [
+              ["board", "Taxta", Network],
+              ["reader", "Matn", FileText],
+            ] as const
+          ).map(([key, label, Icon]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => setView(key)}
+              className={clsx(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-medium transition-colors",
+                view === key ? "grad-tile text-white shadow-sm" : "text-ink-soft hover:text-ink",
+              )}
+            >
+              <Icon className="size-4" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)]">
         <div className="order-2 lg:order-1">
+          {view === "board" ? (
+            <Board
+              nodes={board.nodes}
+              edges={board.edges}
+              focusId={selectedId ? `clause-${selectedId}` : null}
+              minimap={false}
+              className="h-[calc(100dvh-170px)] min-h-[560px] lg:sticky lg:top-[76px]"
+              onNodeClick={(_, n) => {
+                if (n.type === "clause") {
+                  const f = (findings.data ?? []).find((x) => `clause-${x.id}` === n.id);
+                  if (f) pickClause(f);
+                }
+                if (n.type === "law") setLawOpen(n.id.slice(4));
+              }}
+            >
+              <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-night/80 px-3 py-1.5 text-[12.5px] text-white/80 ring-1 ring-white/15 backdrop-blur">
+                Qizil ip: band va u zid bölgan modda. Kartani bosing.
+              </div>
+              {lawOpen && <LawOverlay lawId={lawOpen} onClose={() => setLawOpen(null)} />}
+            </Board>
+          ) : (
           <Reader
             clauses={clauses.data ?? []}
             byClause={byClause}
@@ -652,6 +805,7 @@ export function AnalysisPage() {
             loading={clauses.isLoading}
             running={running}
           />
+          )}
         </div>
         <div className="order-1 lg:order-2">
           <FindingsPanel

@@ -16,8 +16,8 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Aurora, AnimatedNumber, BrushStroke, Girih, Marquee, ProgressRing, Reveal, SpotlightCard } from "../components/fx";
-import { HeroDemo } from "../components/landing/HeroDemo";
-import { Seal } from "../components/Shell";
+import { LegalTrace } from "../components/landing/LegalTrace";
+import { Logo } from "../components/Logo";
 import { api } from "../lib/api";
 import { percent } from "../lib/format";
 import { ALPHABET_DEMO } from "../lib/samples";
@@ -82,7 +82,7 @@ function Nav() {
     >
       <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-8 px-5 sm:px-8">
         <Link to="/" className="flex items-center gap-2.5 text-white" aria-label="Ziyrak AI">
-          <Seal className="size-8" />
+          <Logo className="size-9" />
           <span className="text-[17px] font-semibold">Ziyrak AI</span>
         </Link>
         <nav className="hidden items-center gap-7 text-[14.5px] text-white/70 md:flex" aria-label="Sahifa bölimlari">
@@ -200,11 +200,12 @@ function Hero() {
           </motion.ul>
         </motion.div>
         <motion.div
+          className="hidden sm:block"
           initial={{ opacity: 0, y: 40, rotate: 1.5 }}
           animate={{ opacity: 1, y: 0, rotate: 0 }}
           transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
         >
-          <HeroDemo />
+          <LegalTrace />
         </motion.div>
       </div>
 
@@ -591,7 +592,7 @@ function Footer() {
       <div className="tile-stripe h-[3px]" aria-hidden />
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13.5px] sm:px-8">
         <div className="flex items-center gap-2.5 text-white/80">
-          <Seal className="size-6" />
+          <Logo className="size-7" />
           Ziyrak AI jamoasi
         </div>
         <p>Raqobat qömitasi xakatoni 2026, 5-trek</p>

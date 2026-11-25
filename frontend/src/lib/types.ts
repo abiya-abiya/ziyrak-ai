@@ -30,6 +30,7 @@ export interface DocumentRow {
   profile_title: string;
   url: string | null;
   synthetic: boolean;
+  collection: { id: number; name: string } | null;
   created_at: string;
   n_versions: number;
   latest_version: Version | null;
@@ -128,4 +129,34 @@ export interface Stats {
     llm?: BenchRow;
     baseline?: BenchRow;
   };
+}
+
+export type SourceKind = "builtin" | "lexuz" | "url" | "file" | "text";
+
+export interface LegalSource {
+  id: number;
+  code: string;
+  title: string;
+  act: string;
+  kind: SourceKind;
+  url: string | null;
+  n_articles: number;
+  n_collections: number;
+  created_at: string;
+  articles?: { id: string; article: string; title: string; excerpt: string }[];
+  collections?: { id: number; name: string }[];
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  description: string;
+  color: string;
+  created_at: string;
+  updated_at: string;
+  n_sources: number;
+  n_articles: number;
+  n_documents: number;
+  sources: LegalSource[];
+  documents?: DocumentRow[];
 }

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { PageHero } from "../components/PageHero";
 import { Button, EmptyState, ErrorNote, PageHeader, Spinner } from "../components/ui";
 import { api, urls } from "../lib/api";
 import { formatDate, sortFindings } from "../lib/format";
@@ -52,7 +53,8 @@ export function DirectivePage() {
 
   return (
     <>
-      <PageHeader
+      <PageHero
+        motif="seal"
         title="Körsatma"
         lead={
           draft

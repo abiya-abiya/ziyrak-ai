@@ -7,6 +7,7 @@ import { NavLink } from "react-router-dom";
 import { api } from "../lib/api";
 import { llmLabel } from "../lib/labels";
 import { useSelection } from "../lib/selection";
+import { Logo } from "./Logo";
 
 export function Seal({ className }: { className?: string }) {
   return (
@@ -89,11 +90,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 border-b border-rule bg-sheet/95 backdrop-blur supports-[backdrop-filter]:bg-sheet/85">
           <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 sm:gap-8 sm:px-6">
             <NavLink to="/" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, boş sahifa">
-              <Seal className="size-8" />
+              <Logo className="size-9" />
               <span className="hidden text-[17px] font-semibold tracking-[-0.01em] sm:inline">Ziyrak AI</span>
             </NavLink>
             <nav className="no-scrollbar flex min-w-0 items-center gap-5 overflow-x-auto sm:gap-6" aria-label="Asosiy bölimlar">
               <NavItem to="/hujjatlar">Hujjatlar</NavItem>
+              <NavItem to="/kolleksiyalar">Kolleksiyalar</NavItem>
               <NavItem to={versionId ? `/tahlil/${versionId}` : "/tahlil"}>Tahlil</NavItem>
               <NavItem to={docId ? `/ozgarishlar/${docId}` : "/ozgarishlar"}>Özgarişlar</NavItem>
               <NavItem to={versionId ? `/korsatma/${versionId}` : "/korsatma"}>Körsatma</NavItem>
