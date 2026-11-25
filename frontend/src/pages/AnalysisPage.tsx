@@ -258,8 +258,17 @@ function FindingItem({
       id={`finding-${f.id}`}
       className={clsx(
         "relative scroll-mt-4 px-5 py-5 transition-colors",
-        selected ? "bg-cobalt-50/60" : "hover:bg-porcelain/50",
-        f.decision === "rejected" && "opacity-70",
+        // decided findings carry their colour on the left edge and a light tint
+        f.decision === "confirmed" && "border-l-4 border-l-verdict-green",
+        f.decision === "rejected" && "border-l-4 border-l-verdict-red",
+        selected
+          ? "bg-cobalt-50/60"
+          : f.decision === "confirmed"
+            ? "bg-verdict-green-50/60"
+            : f.decision === "rejected"
+              ? "bg-verdict-red-50/60"
+              : "hover:bg-porcelain/50",
+        f.decision === "rejected" && "opacity-80",
       )}
     >
       <button type="button" onClick={onSelect} className="block w-full text-left">

@@ -561,6 +561,13 @@
   .desk-far .desk-far-face {
     display: flex;
   }
+  /* the verdict badge grows when the board is far away, so a decision is seen at a glance */
+  .desk-verdict-badge {
+    transition: scale 0.3s;
+  }
+  .desk-far .desk-verdict-badge {
+    scale: 1.8;
+  }
   .desk-edge-label {
     display: flex;
   }

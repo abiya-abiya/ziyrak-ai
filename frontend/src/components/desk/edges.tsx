@@ -66,7 +66,7 @@ export const DeskEdge = memo(function DeskEdge({ id, source, target, data, selec
           d={path}
           fill="none"
           stroke={color}
-          strokeOpacity={data?.dim ? 0.05 : active ? 0.5 : 0.2}
+          strokeOpacity={data?.dim ? 0.05 : active ? 0.5 : tone === "confirmed" || tone === "rejected" ? 0.34 : 0.2}
           strokeWidth={active ? 12 : 8}
           className="desk-string-glow"
           style={{ filter: "blur(4px)" }}
@@ -79,7 +79,7 @@ export const DeskEdge = memo(function DeskEdge({ id, source, target, data, selec
         className={clsx("desk-string", active && strong && !data?.dashed && "string-flow")}
         style={{
           stroke: color,
-          strokeWidth: strong ? (active ? 3.2 : 2.2) : 1.4,
+          strokeWidth: strong ? (active ? 3.2 : tone === "confirmed" || tone === "rejected" ? 2.8 : 2.2) : 1.4,
           strokeDasharray: data?.dashed ? "7 7" : undefined,
           opacity: data?.dim ? 0.18 : data?.faint && !active ? 0.38 : 1,
           transition: "opacity .3s, stroke .3s",

@@ -406,7 +406,13 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
         className={clsx(
           "card-pin relative overflow-hidden rounded-[12px] border-2 text-ink transition-[box-shadow,background,border-color,opacity] duration-300",
           verdict,
-          selected ? "shadow-[0_0_0_3px_rgb(255_216_107/0.9),0_24px_50px_-18px_rgb(0_0_0/0.7)]" : "shadow-[0_18px_40px_-18px_rgb(0_0_0/0.65)]",
+          selected
+            ? "shadow-[0_0_0_3px_rgb(255_216_107/0.9),0_24px_50px_-18px_rgb(0_0_0/0.7)]"
+            : data.decision === "confirmed"
+              ? "shadow-[0_0_0_1px_rgb(22_163_74/0.4),0_0_30px_-6px_rgb(34_197_94/0.75),0_18px_40px_-18px_rgb(0_0_0/0.65)]"
+              : data.decision === "rejected"
+                ? "shadow-[0_0_0_1px_rgb(220_38_38/0.35),0_0_30px_-6px_rgb(239_68_68/0.65),0_18px_40px_-18px_rgb(0_0_0/0.65)]"
+                : "shadow-[0_18px_40px_-18px_rgb(0_0_0/0.65)]",
           busy && "animate-pulse",
         )}
         style={{ transform: `rotate(${desk.mode === "tree" ? 0 : tilt(id)}deg)` }}
@@ -415,7 +421,7 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
         <div
           className={clsx(
             "desk-far-face left-1.5 gap-1 pl-4 pr-3",
-            data.decision === "confirmed" ? "bg-verdict-green-50" : data.decision === "rejected" ? "bg-verdict-red-50" : "bg-[#fffdf6]",
+            data.decision === "confirmed" ? "bg-[#d5f3e0]" : data.decision === "rejected" ? "bg-[#fcdede]" : "bg-[#fffdf6]",
           )}
           aria-hidden
         >
@@ -425,9 +431,8 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
               data.decision === "confirmed" ? "text-verdict-green" : data.decision === "rejected" ? "text-verdict-red" : (tone?.text ?? "text-ink"),
             )}
           >
+            {/* the corner badge carries the ✓ or ✗; no second mark here */}
             {data.number ?? "Band"}
-            {data.decision === "confirmed" && <Check className="size-9" strokeWidth={3} />}
-            {data.decision === "rejected" && <X className="size-9" strokeWidth={3} />}
           </span>
           <span className="line-clamp-2 text-[21px] font-semibold leading-[1.12]">{data.category}</span>
         </div>
@@ -442,13 +447,24 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
             <span className="text-ink-faint">{data.number ? `${data.number}-band` : "Band"}</span>
             {data.decision === "pending" && data.severity && <span className={tone?.text}>{SEVERITY_LABEL[data.severity]}</span>}
-            {data.decision === "confirmed" && <span className="text-verdict-green">Tasdiqlandi</span>}
-            {data.decision === "rejected" && <span className="text-verdict-red">Rad etildi</span>}
+            {data.decision === "confirmed" && <span className="rounded-full bg-verdict-green px-2 py-px text-[10.5px] text-white">Tasdiqlandi</span>}
+            {data.decision === "rejected" && <span className="rounded-full bg-verdict-red px-2 py-px text-[10.5px] text-white">Rad etildi</span>}
           </div>
           <p className="mt-1 text-[13px] font-semibold leading-snug">{data.category}</p>
           <p className="mt-1 line-clamp-3 font-serif text-[12px] leading-snug text-ink-soft">«{data.excerpt}»</p>
         </div>
       </div>
+      {data.decision !== "pending" && (
+        <span
+          className={clsx(
+            "desk-verdict-badge pointer-events-none absolute -right-2 -top-2 z-[4] grid size-7 place-items-center rounded-full text-white shadow-[0_6px_14px_-4px_rgb(0_0_0/0.6)] ring-[3px] ring-[#0b1636]",
+            data.decision === "confirmed" ? "bg-verdict-green" : "bg-verdict-red",
+          )}
+          aria-hidden
+        >
+          {data.decision === "confirmed" ? <Check className="size-4" strokeWidth={3.2} /> : <X className="size-4" strokeWidth={3.2} />}
+        </span>
+      )}
     </div>
   );
 });
