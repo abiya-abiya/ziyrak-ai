@@ -65,7 +65,14 @@ function Row({ d }: { d: DocumentRow }) {
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[16px] font-semibold">{d.company}</span>
+          <Link
+            to={`/kompaniya/${encodeURIComponent(d.company)}`}
+            onClick={(e) => e.stopPropagation()}
+            className="text-[16px] font-semibold decoration-cobalt/40 underline-offset-4 hover:text-cobalt hover:underline"
+            title="Kompaniya grafi"
+          >
+            {d.company}
+          </Link>
           {d.synthetic && (
             <span className="rounded-full border border-amber/30 bg-amber-50 px-2 py-px text-[12px] font-medium text-amber">
               Sintetik namuna

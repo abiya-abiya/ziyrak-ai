@@ -12,6 +12,7 @@ import { SelectionProvider } from "./lib/selection";
 import { AnalysisPage } from "./pages/AnalysisPage";
 import { ChangesPage } from "./pages/ChangesPage";
 import { CollectionsPage } from "./pages/CollectionsPage";
+import { CompanyPage } from "./pages/CompanyPage";
 import { DirectivePage } from "./pages/DirectivePage";
 import { DocumentsPage } from "./pages/DocumentsPage";
 import { LandingPage } from "./pages/LandingPage";
@@ -45,6 +46,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/korsatma" element={<DirectivePage />} />
               <Route path="/korsatma/:versionId" element={<DirectivePage />} />
               <Route path="/statistika" element={<StatsPage />} />
+              <Route path="/kompaniya/:name" element={<CompanyPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

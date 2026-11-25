@@ -19,7 +19,7 @@ export interface Version {
   progress: { clauses: number; analyzed: number };
   findings: { unfair: number; high: number; confirmed: number; rejected: number };
   notice: Notice;
-  document?: { id: number; company: string; title: string; profile: string; url: string | null };
+  document?: { id: number; company: string; title: string; profile: string; url: string | null; collection?: { id: number; name: string } | null };
 }
 
 export interface DocumentRow {
@@ -159,4 +159,18 @@ export interface Collection {
   n_documents: number;
   sources: LegalSource[];
   documents?: DocumentRow[];
+}
+
+export interface CompanyGraph {
+  company: string;
+  documents: {
+    id: number;
+    title: string;
+    profile: string;
+    profile_title: string;
+    collection: { id: number; name: string } | null;
+    version_id: number | null;
+    fetched_at: string | null;
+    findings: Finding[];
+  }[];
 }

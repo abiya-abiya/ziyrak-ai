@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import type { Edge, Node } from "@xyflow/react";
-import { Check, ExternalLink, FileSearch, FileText, Keyboard, MessageSquarePlus, Network, Play, RotateCcw, Scale, X } from "lucide-react";
+import { Building2, Check, ExternalLink, FileSearch, FileText, Keyboard, MessageSquarePlus, Network, Play, RotateCcw, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Board } from "../components/board/Board";
-import type { StringTone } from "../components/board/edges";
+import { Desk } from "../components/desk/Desk";
+import { analysisGraph } from "../components/desk/graphs";
+import type { CiteMeta } from "../components/desk/graphs";
+import { ArticlePicker, SourceOverlay } from "../components/desk/panels";
 import { ProgressRing } from "../components/fx";
 import { PageHero } from "../components/PageHero";
 import { LawCitation, SeverityBadge, Stamp } from "../components/review";
@@ -508,116 +509,6 @@ function PickDocument() {
   );
 }
 
-/* ---------------------------------------------------------------- board */
-
-function column(ids: string[], x: number, gap: number): Record<string, { x: number; y: number }> {
-  const out: Record<string, { x: number; y: number }> = {};
-  ids.forEach((id, i) => {
-    out[id] = { x, y: (i - (ids.length - 1) / 2) * gap };
-  });
-  return out;
-}
-
-function buildBoard(
-  doc: { company: string; title: string },
-  findings: Finding[],
-  selectedId: number | null,
-): { nodes: Node[]; edges: Edge[] } {
-  const unfair = sortFindings(findings.filter((f) => f.unfair));
-  const fair = findings.length - unfair.length;
-  const lawCount = new Map<string, { label: string; title: string; n: number }>();
-  for (const f of unfair) {
-    for (const l of f.laws) {
-      const prev = lawCount.get(l.id);
-      lawCount.set(l.id, { label: l.label, title: l.title, n: (prev?.n ?? 0) + 1 });
-    }
-  }
-  const clauseIds = unfair.map((f) => `clause-${f.id}`);
-  const lawIds = [...lawCount.keys()].map((id) => `law-${id}`);
-  const cPos = column(clauseIds, 380, 168);
-  const lPos = column(lawIds, 800, 150);
-  const nodes: Node[] = [
-    {
-      id: "doc",
-      type: "doc",
-      position: { x: 0, y: -70 },
-      data: { company: doc.company, title: doc.title, unfair: unfair.length, high: unfair.filter((f) => f.severity === "high").length },
-    },
-  ];
-  const edges: Edge[] = [];
-  for (const f of unfair) {
-    const id = `clause-${f.id}`;
-    nodes.push({
-      id,
-      type: "clause",
-      position: { x: cPos[id].x, y: cPos[id].y - 70 },
-      selected: f.id === selectedId,
-      data: { number: f.clause.number, excerpt: f.quote, severity: f.severity, category: f.category_label, decision: f.decision },
-    });
-    edges.push({ id: `e-doc-${id}`, source: "doc", target: id, type: "string", data: { tone: "support" } });
-    f.laws.forEach((l, li) => {
-      const active = f.id === selectedId;
-      edges.push({
-        id: `e-${id}-${l.id}`,
-        source: id,
-        target: `law-${l.id}`,
-        type: "string",
-        zIndex: active ? 10 : 0,
-        data: {
-          tone: (f.decision === "rejected" ? "support" : (f.severity ?? "violation")) as StringTone,
-          active,
-          label: active && li === 0 ? f.category_label : undefined,
-        },
-      });
-    });
-  }
-  for (const [lawId, info] of lawCount) {
-    const id = `law-${lawId}`;
-    nodes.push({ id, type: "law", position: { x: lPos[id].x, y: lPos[id].y - 55 }, data: { label: info.label, title: info.title, count: info.n } });
-  }
-  if (fair > 0) {
-    nodes.push({ id: "fair", type: "note", position: { x: 0, y: 120 }, data: { text: `yana ${fair} band adolatli deb topildi` } });
-    edges.push({ id: "e-doc-fair", source: "doc", target: "fair", type: "string", data: { tone: "support" } });
-  }
-  return { nodes, edges };
-}
-
-function LawOverlay({ lawId, onClose }: { lawId: string; onClose: () => void }) {
-  const law = useQuery({ queryKey: ["law", lawId], queryFn: () => api.law(lawId) });
-  return (
-    <aside className="absolute left-3 top-14 z-10 w-[380px] max-w-[calc(100%-24px)] overflow-hidden rounded-[14px] bg-sheet shadow-[var(--shadow-overlay)]">
-      <div className="tile-stripe h-1" aria-hidden />
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-[12.5px] text-ink-faint">
-            <Scale className="size-3.5 text-cobalt" aria-hidden /> {law.data?.act || law.data?.law_title || "Qonun moddasi"}
-          </p>
-          <button onClick={onClose} className="rounded-md p-1 text-ink-faint hover:bg-ink/5 hover:text-ink" aria-label="Yopiş">
-            <X className="size-4" />
-          </button>
-        </div>
-        {law.isLoading ? (
-          <Spinner className="mt-3" />
-        ) : (
-          <>
-            <h3 className="mt-1 text-[15px] font-semibold leading-snug">
-              {law.data?.article}-modda. {law.data?.title}
-            </h3>
-            <p className="scroll-thin mt-3 max-h-60 overflow-y-auto whitespace-pre-line pr-2 font-serif text-[13.5px] leading-relaxed text-ink">
-              {law.data?.text || law.data?.excerpt}
-            </p>
-            {law.data?.source && (
-              <a href={law.data.source} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:underline">
-                Töliq matn <ExternalLink className="size-3.5" aria-hidden />
-              </a>
-            )}
-          </>
-        )}
-      </div>
-    </aside>
-  );
-}
-
 export function AnalysisPage() {
   const { versionId: param } = useParams();
   const vid = param ? Number(param) : null;
@@ -625,7 +516,9 @@ export function AnalysisPage() {
   const { select } = useSelection();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [view, setView] = useState<"board" | "reader">("board");
-  const [lawOpen, setLawOpen] = useState<string | null>(null);
+  const [sourceOpen, setSourceOpen] = useState<number | null>(null);
+  const [picker, setPicker] = useState<{ findingId: number; sourceId: number; title: string; clause: string } | null>(null);
+  const [busy, setBusy] = useState<Set<string>>(new Set());
   const lastStatus = useRef<string | null>(null);
   const qc = useQueryClient();
 
@@ -681,10 +574,53 @@ export function AnalysisPage() {
     return m;
   }, [findings.data]);
 
-  const board = useMemo(
-    () => (version.data?.document ? buildBoard(version.data.document, findings.data ?? [], selectedId) : { nodes: [], edges: [] }),
-    [version.data, findings.data, selectedId],
+  const collectionId = version.data?.document?.collection?.id;
+  const collection = useQuery({
+    queryKey: ["collection", collectionId],
+    queryFn: () => api.collection(collectionId!),
+    enabled: !!collectionId,
+  });
+  const desk = useMemo(
+    () =>
+      version.data?.document
+        ? analysisGraph(version.data.document, findings.data ?? [], collection.data?.sources ?? [])
+        : { nodes: [], edges: [], meta: new Map<string, CiteMeta>(), sourceIds: new Map<string, number>() },
+    [version.data, findings.data, collection.data],
   );
+  const findingOf = (nodeId: string) => (findings.data ?? []).find((f) => `clause-${f.id}` === nodeId);
+  const patchFinding = (updated: Finding) => {
+    qc.setQueryData<Finding[]>(["findings", vid], (old) => old?.map((f) => (f.id === updated.id ? updated : f)));
+    qc.invalidateQueries({ queryKey: ["version", vid] });
+    qc.invalidateQueries({ queryKey: ["documents"] });
+    qc.invalidateQueries({ queryKey: ["stats"] });
+  };
+  const withBusy = async (nodeId: string, job: () => Promise<void>) => {
+    setBusy((b) => new Set(b).add(nodeId));
+    try {
+      await job();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Saqlanmadi");
+    } finally {
+      setBusy((b) => {
+        const n = new Set(b);
+        n.delete(nodeId);
+        return n;
+      });
+    }
+  };
+  const decideNode = (nodeId: string, decision: Decision) => {
+    const f = findingOf(nodeId);
+    if (!f) return;
+    withBusy(nodeId, async () => {
+      patchFinding(await api.review(f.id, decision, f.note));
+      toast.success(decision === "confirmed" ? "Tasdiqlandi" : decision === "rejected" ? "Rad etildi" : "Qaror bekor qilindi");
+    });
+  };
+  const setRefs = (findingId: number, refs: string[], message: string, undo?: string[]) =>
+    withBusy(`clause-${findingId}`, async () => {
+      patchFinding(await api.setLawRefs(findingId, refs));
+      toast.success(message, undo ? { action: { label: "Qaytariş", onClick: () => setRefs(findingId, undo, "Ip qaytarildi") } } : undefined);
+    });
 
   if (vid === null) {
     return (
@@ -718,7 +654,11 @@ export function AnalysisPage() {
     <>
       <PageHero
         motif="lens"
-        kicker={doc.company}
+        kicker={
+          <Link to={`/kompaniya/${encodeURIComponent(doc.company)}`} className="inline-flex items-center gap-1.5 hover:text-white">
+            <Building2 className="size-3.5" aria-hidden /> {doc.company}: kompaniya grafi
+          </Link>
+        }
         title={doc.title}
         lead={
           doc.url ? (
@@ -777,25 +717,62 @@ export function AnalysisPage() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)]">
         <div className="order-2 lg:order-1">
           {view === "board" ? (
-            <Board
-              nodes={board.nodes}
-              edges={board.edges}
+            <Desk
+              storageKey={`ziyrak.desk.v${v.id}`}
+              rootId="doc"
+              nodes={desk.nodes}
+              edges={desk.edges}
+              ringLabels={["Kolleksiya qonunlari", "Mos kelmagan bandlar"]}
+              radii={[360, 740]}
+              title={`${doc.company}: ${doc.title}`}
+              className="h-[calc(100dvh-170px)] min-h-[600px] lg:sticky lg:top-[76px]"
               focusId={selectedId ? `clause-${selectedId}` : null}
-              minimap={false}
-              className="h-[calc(100dvh-170px)] min-h-[560px] lg:sticky lg:top-[76px]"
-              onNodeClick={(_, n) => {
-                if (n.type === "clause") {
-                  const f = (findings.data ?? []).find((x) => `clause-${x.id}` === n.id);
-                  if (f) pickClause(f);
+              busy={busy}
+              decisionOf={(id) => findingOf(id)?.decision ?? null}
+              onDecide={decideNode}
+              onSelectNode={(id) => {
+                const f = id ? findingOf(id) : undefined;
+                if (f) pickClause(f);
+              }}
+              onOpenNode={(id) => {
+                const f = findingOf(id);
+                if (f) {
+                  setView("reader");
+                  setSelectedId(f.id);
+                  setTimeout(() => scrollToId(`clause-${f.clause_id}`), 80);
+                } else if (id.startsWith("law-")) {
+                  const sid = desk.sourceIds.get(id.slice(4));
+                  if (sid) setSourceOpen(sid);
                 }
-                if (n.type === "law") setLawOpen(n.id.slice(4));
+              }}
+              onCutEdge={(edge) => {
+                const m = desk.meta.get(edge.id);
+                const f = m && (findings.data ?? []).find((x) => x.id === m.findingId);
+                if (!m || !f) return;
+                const next = f.law_refs.filter((r) => r.split(":")[0] !== m.code);
+                setRefs(f.id, next, "Ip uzildi: modda topilmadan olib taşlandi", f.law_refs);
+              }}
+              onConnectNodes={(a, b) => {
+                const clauseId = [a, b].find((x) => x.startsWith("clause-"));
+                const lawId = [a, b].find((x) => x.startsWith("law-"));
+                const f = clauseId && findingOf(clauseId);
+                const code = lawId?.slice(4);
+                const sid = code ? desk.sourceIds.get(code) : undefined;
+                if (!f || !code || !sid) {
+                  toast.info("Ip faqat band va qonun orasida tortiladi. Izoh bilan istalgan karta bağlanadi.");
+                  return;
+                }
+                const node = desk.nodes.find((n) => n.id === lawId);
+                setPicker({
+                  findingId: f.id,
+                  sourceId: sid,
+                  title: String((node?.data as { title?: string })?.title ?? code),
+                  clause: f.clause.number ? `${f.clause.number}-band` : "Band",
+                });
               }}
             >
-              <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-night/80 px-3 py-1.5 text-[12.5px] text-white/80 ring-1 ring-white/15 backdrop-blur">
-                Qizil ip: band va u zid bölgan modda. Kartani bosing.
-              </div>
-              {lawOpen && <LawOverlay lawId={lawOpen} onClose={() => setLawOpen(null)} />}
-            </Board>
+              {sourceOpen && <SourceOverlay sourceId={sourceOpen} onClose={() => setSourceOpen(null)} />}
+            </Desk>
           ) : (
           <Reader
             clauses={clauses.data ?? []}
@@ -817,6 +794,22 @@ export function AnalysisPage() {
           />
         </div>
       </div>
+      <ArticlePicker
+        sourceId={picker?.sourceId ?? null}
+        title={picker?.title ?? ""}
+        clauseLabel={picker?.clause ?? ""}
+        onClose={() => setPicker(null)}
+        onPick={(articleId) => {
+          const f = (findings.data ?? []).find((x) => x.id === picker?.findingId);
+          setPicker(null);
+          if (!f) return;
+          if (f.law_refs.includes(articleId)) {
+            toast.info("Bu modda allaqaçon bağlangan");
+            return;
+          }
+          setRefs(f.id, [...f.law_refs, articleId], "Yangi ip tortildi: modda topilmaga qöşildi", f.law_refs);
+        }}
+      />
     </>
   );
 }

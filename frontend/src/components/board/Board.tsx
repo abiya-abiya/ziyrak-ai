@@ -1,5 +1,5 @@
 import "@xyflow/react/dist/style.css";
-import { Background, BackgroundVariant, Controls, MiniMap, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow } from "@xyflow/react";
+import { Background, BackgroundVariant, Controls, MiniMap, ReactFlow, ReactFlowProvider, useNodesInitialized, useNodesState, useReactFlow } from "@xyflow/react";
 import type { Edge, Node, NodeMouseHandler } from "@xyflow/react";
 import clsx from "clsx";
 import { useEffect } from "react";
@@ -33,6 +33,13 @@ function FocusOn({ nodeId }: { nodeId?: string | null }) {
   return null;
 }
 
+/** Keeps dragged positions while the input graph stays the same; new data resets the layout. */
+function useDraggable(input: Node[]) {
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(input);
+  useEffect(() => setNodes(input), [input, setNodes]);
+  return { nodes, onNodesChange };
+}
+
 export function Board({
   nodes,
   edges,
@@ -53,8 +60,31 @@ export function Board({
   return (
     <div className={clsx("board relative overflow-hidden rounded-[var(--radius-panel)] ring-1 ring-black/10", className)}>
       <ReactFlowProvider>
+        <BoardFlow nodes={nodes} edges={edges} onNodeClick={onNodeClick} focusId={focusId} minimap={minimap} />
+      </ReactFlowProvider>
+      {children}
+    </div>
+  );
+}
+
+function BoardFlow({
+  nodes: input,
+  edges,
+  onNodeClick,
+  focusId,
+  minimap,
+}: {
+  nodes: Node[];
+  edges: Edge[];
+  onNodeClick?: NodeMouseHandler;
+  focusId?: string | null;
+  minimap: boolean;
+}) {
+  const { nodes, onNodesChange } = useDraggable(input);
+  return (
         <ReactFlow
           nodes={nodes}
+          onNodesChange={onNodesChange}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
@@ -81,8 +111,5 @@ export function Board({
           <AutoFit signature={nodes.map((n) => n.id).join("|")} />
           <FocusOn nodeId={focusId} />
         </ReactFlow>
-      </ReactFlowProvider>
-      {children}
-    </div>
   );
 }

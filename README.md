@@ -59,6 +59,16 @@ Every document is checked only against the laws of its **collection**.
 
 The app shows its data as an investigation board: documents, clauses and law articles are cards, and a red string ties each unfair clause to the article it breaks (Hujjatlar map, Kolleksiyalar, Tahlil "Taxta" view, Özgarişlar edition chain).
 
+### Inspector's desk
+
+The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interactive radial boards:
+
+- **Analysis:** the document is the root, the laws of its collection form the first ring (clean laws included), and the clauses that break each law form the second ring. A clause hangs under the first law it cites; further laws are joined by quiet dashed strings, labelled with the article numbers.
+- **Company:** company, then its documents, then the laws each document breaks, then the clauses. Busy laws start folded (`+N`).
+- **Decide on the board:** select a card and use its toolbar. Confirmed clauses turn green, rejected ones red; undecided ones keep their severity colour.
+- **Edit the citations:** select a string and cut it (or press Delete) to drop that law's articles from the finding, with undo in the toast. Drag from a card's yellow port to a law to add a string, then pick the article.
+- **Arrange:** drag cards, put any card in the centre ("Markazga"), fold or unfold a law, pin sticky notes and tie them to cards, filter by decision, open the full-screen desk. "Asl holga" restores the original layout. Layout and notes are kept in the browser per board; decisions and citations are saved on the server.
+
 ## API
 
 The REST API is under `/api/`; the interactive OpenAPI page is at `/api/docs/` and the schema at `/api/schema/`.
@@ -73,6 +83,8 @@ The REST API is under `/api/`; the interactive OpenAPI page is at `/api/docs/` a
 | POST | `/api/versions/{id}/analyze` | start the analysis (`?sync=1` waits) |
 | GET | `/api/versions/{id}/findings` | findings with clause text and cited articles |
 | POST | `/api/findings/{id}/review` | `{"decision": "confirmed" \| "rejected" \| "pending", "note": ""}` |
+| POST | `/api/findings/{id}/laws` | replace the cited articles `{"law_refs": ["competition:18"]}` |
+| GET | `/api/companies/{name}` | a company's documents with their latest findings |
 | GET | `/api/versions/{id}/directive.docx` | directive draft |
 | GET | `/api/stats` | totals per category, company, severity, decision, and the benchmark |
 | GET/POST | `/api/sources` | list legal sources / add one from `url`, `file` or `text` |
@@ -130,7 +142,7 @@ See `docs/roadmap.md` for the deployment plan.
 
 ## Qisqaça (özbekça)
 
-Ziyrak AI raqamli platformalarning ofertalari va şartnomalarini Özbekiston qonunlari bilan soliştiradi. Hujjat bandlarga ajratiladi, har bir band uçun mos qonun moddasi topiladi, AI adolatsiz bandlarni toifa, modda, jiddiylik va asos bilan belgilaydi. Tizim hujjatning yangi tahrirlarini kuzatadi va ustun mavqedagi platforma şartlar özgarişini 15 kun oldin eʼlon qilganini tekşiradi. Inspektor har bir topilmani tasdiqlaydi yoki rad etadi, tasdiqlanganlari körsatma loyihasiga (DOCX) kiradi. Yakuniy qaror doim inspektorda.
+Ziyrak AI raqamli platformalarning ofertalari va şartnomalarini Özbekiston qonunlari bilan soliştiradi. Hujjat bandlarga ajratiladi, har bir band uçun mos qonun moddasi topiladi, AI adolatsiz bandlarni toifa, modda, jiddiylik va asos bilan belgilaydi. Tizim hujjatning yangi tahrirlarini kuzatadi va ustun mavqedagi platforma şartlar özgarişini 15 kun oldin eʼlon qilganini tekşiradi. Inspektor har bir topilmani tasdiqlaydi yoki rad etadi, tasdiqlanganlari körsatma loyihasiga (DOCX) kiradi. Tahlil "Taxta"da inspektorning iş stoli bor: ildiz hujjat, undan kolleksiya qonunlari, ulardan şu qonunga zid bandlar; kartalarni surib, iplarni uzib yoki yangi ip tortib, qarorni töğridan töğri taxtada qabul qiliş mumkin. Har bir kompaniyaning hujjatlari ham şunday grafda körinadi. Yakuniy qaror doim inspektorda.
 
 Işga tuşiriş: yuqoridagi "Quick start" bölimidagi buyruqlar. API kaliti bölmasa, tizim bepul kalit söz rejimida işlaydi.
 

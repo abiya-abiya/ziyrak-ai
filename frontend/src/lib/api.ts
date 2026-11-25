@@ -1,6 +1,7 @@
 import type {
   Clause,
   Collection,
+  CompanyGraph,
   Decision,
   DiffResult,
   DocumentRow,
@@ -106,4 +107,7 @@ export const api = {
   updateCollection: (id: number, body: { name?: string; description?: string; color?: string; source_ids?: number[] }) =>
     request<Collection>(urls.collection(id), { ...postJson(body), method: "PATCH" }),
   deleteCollection: (id: number) => request<void>(urls.collection(id), { method: "DELETE" }),
+  setLawRefs: (findingId: number, law_refs: string[]) =>
+    request<Finding>(`/api/findings/${findingId}/laws`, postJson({ law_refs })),
+  company: (name: string) => request<CompanyGraph>(`/api/companies/${encodeURIComponent(name)}`),
 };
