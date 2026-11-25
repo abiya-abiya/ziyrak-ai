@@ -16,6 +16,7 @@ SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
 KEEP = {
     "Benchmark", "benchmark", "bench", "Claude", "Haiku", "Sonnet", "Ziyrak", "Search", "search",
     "precision", "recall", "Fair", "Tech", "DOCX", "PDF", "HTML", "TXT", "lex", "uz",
+    "mesh",  # CSS class names of the page backdrop
 }
 BAD_CHARS = re.compile(r"[čšţ‘’`]")  # not part of the 2026 alphabet; ʼ (U+02BC) is the tutuq
 JSX_TEXT = re.compile(r">([^<>{}]*[A-Za-zÖöĞğŞşÇç][^<>{}]*)<")

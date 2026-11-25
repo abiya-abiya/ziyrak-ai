@@ -13,9 +13,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Aurora, AnimatedNumber, BrushStroke, Girih, Marquee, ProgressRing, Reveal, SpotlightCard } from "../components/fx";
+import { DotField, Grain, MeshBackdrop, NightFloor } from "../components/bg/Backdrop";
+import { useNear } from "../components/bg/useLater";
 import { LegalTrace } from "../components/landing/LegalTrace";
 import { Logo } from "../components/Logo";
 import { api } from "../lib/api";
@@ -236,7 +238,8 @@ function Why() {
     [12, "toifa", "Isteʼmolçi va sotuvçi uçun adolatsiz band turlari."],
   ];
   return (
-    <section className="relative bg-porcelain py-24 sm:py-28">
+    <section className="relative isolate overflow-hidden bg-porcelain py-24 sm:py-28">
+      <MeshBackdrop />
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <Reveal>
           <h2 className="max-w-[22ch] font-serif text-[clamp(30px,3.4vw,46px)] font-semibold leading-[1.1] tracking-[-0.015em]">
@@ -274,7 +277,8 @@ function Process() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 85%", "end 60%"] });
   const draw = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0, 1]);
   return (
-    <section id="jarayon" className="scroll-mt-16 bg-sheet py-24 sm:py-28">
+    <section id="jarayon" className="relative isolate scroll-mt-16 overflow-hidden bg-sheet py-24 sm:py-28">
+      <DotField />
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <Reveal>
           <h2 className="font-serif text-[clamp(30px,3.4vw,46px)] font-semibold tracking-[-0.015em]">Qanday işlaydi</h2>
@@ -372,7 +376,8 @@ function Bento() {
   const card =
     "grad-border relative overflow-hidden rounded-[18px] bg-sheet p-7 shadow-[0_1px_0_rgb(22_33_59/0.04),0_24px_60px_-40px_rgb(22_33_59/0.5)]";
   return (
-    <section id="imkoniyatlar" className="scroll-mt-16 bg-porcelain py-24 sm:py-28">
+    <section id="imkoniyatlar" className="relative isolate scroll-mt-16 overflow-hidden bg-porcelain py-24 sm:py-28">
+      <MeshBackdrop tone="deep" />
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <Reveal>
           <h2 className="font-serif text-[clamp(30px,3.4vw,46px)] font-semibold tracking-[-0.015em]">Inspektor uçun vositalar</h2>
@@ -533,7 +538,11 @@ function Taxonomy() {
     </Reveal>
   );
   return (
-    <section id="toifalar" className="scroll-mt-16 bg-sheet py-24 sm:py-28">
+    <section id="toifalar" className="relative isolate scroll-mt-16 overflow-hidden bg-sheet py-24 sm:py-28">
+      <span className="corner-glow corner-glow-a" aria-hidden />
+      <span className="corner-glow corner-glow-b" aria-hidden />
+      <Girih color="#1f3f8f" opacity={0.04} className="-z-10 [mask-image:radial-gradient(80%_70%_at_50%_30%,#000,transparent_75%)]" />
+      <Grain />
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <Reveal>
           <h2 className="font-serif text-[clamp(30px,3.4vw,46px)] font-semibold tracking-[-0.015em]">12 toifa, qatʼiy röyxat</h2>
@@ -552,11 +561,27 @@ function Taxonomy() {
 
 /* ---------------------------------------------------------------- cta + footer */
 
+const Scene3D = lazy(() => import("../components/bg/Scene3D"));
+
 function Cta() {
+  // the two 3D objects load only when the reader scrolls near them
+  const ref = useRef<HTMLElement>(null);
+  const near = useNear(ref);
   return (
-    <section className="relative overflow-hidden bg-night py-24 text-white">
+    <section ref={ref} className="relative overflow-hidden bg-night py-28 text-white">
       <Aurora />
       <Girih opacity={0.06} />
+      <NightFloor className="opacity-80" />
+      <Grain className="grain-dark" />
+      {/* the path in two objects: a collection of laws on the left, the inspector's seal on the right */}
+      <Suspense fallback={null}>
+        {near && (
+          <>
+            <Scene3D kind="network" className="pointer-events-none absolute left-[2%] top-1/2 hidden size-[360px] -translate-y-1/2 opacity-90 lg:block" />
+            <Scene3D kind="seal" className="pointer-events-none absolute right-[2%] top-1/2 hidden size-[380px] -translate-y-1/2 lg:block" />
+          </>
+        )}
+      </Suspense>
       <div className="relative mx-auto max-w-[1240px] px-5 text-center sm:px-8">
         <Reveal>
           <h2 className="mx-auto max-w-[20ch] font-serif text-[clamp(32px,4vw,54px)] font-semibold leading-[1.08] tracking-[-0.015em]">

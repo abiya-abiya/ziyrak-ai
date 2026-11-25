@@ -59,6 +59,10 @@ Every document is checked only against the laws of its **collection**.
 
 The app shows its data as an investigation board: documents, clauses and law articles are cards, and a red string ties each unfair clause to the article it breaks (Hujjatlar map, Kolleksiyalar, Tahlil "Taxta" view, Özgarişlar edition chain).
 
+### Backgrounds
+
+Every app page opens with a night band that carries its subject as a small 3D object (three.js): sheets of paper for Hujjatlar, a network of laws for Kolleksiyalar, a lens for Tahlil, a timeline of editions for Özgarişlar, the khatam seal for Körsatma, a bar chart for Statistika and towers for a company. The page body sits on a slow mesh of brand colours with fine grain. The landing page keeps its first screen; its later sections get the mesh, a dot field and corner glows, and the closing section shows the network and the seal over a grid floor. three.js loads only when the page is idle (or, on the landing page, when the reader scrolls near it), draws only while on screen, stays still for readers who prefer reduced motion, and falls back to the drawn motif without WebGL.
+
 ### Inspector's desk
 
 The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interactive radial boards:

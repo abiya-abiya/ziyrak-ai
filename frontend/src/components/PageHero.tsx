@@ -1,7 +1,12 @@
-/* Night header band for app pages, in the landing hero's family, with a motif
-   that matches the page: papers, constellation, lens, timeline, seal, chart. */
+/* Night header band for app pages, in the landing hero's family: an aurora over a grid floor, and
+   the page's subject as a small 3D object (papers, a network of laws, a lens, a timeline, a seal, a
+   chart, company towers), with a drawn motif as its stand-in. */
 import clsx from "clsx";
+import { Suspense, lazy, useState } from "react";
 import type { ReactNode } from "react";
+import { Grain, NightFloor } from "./bg/Backdrop";
+import type { SceneKind } from "./bg/Scene3D";
+import { useIdle } from "./bg/useLater";
 import { Aurora } from "./fx";
 
 export type Motif = "papers" | "constellation" | "lens" | "timeline" | "seal" | "chart";
@@ -122,11 +127,23 @@ const MOTIFS: Record<Motif, () => ReactNode> = {
   chart: Chart,
 };
 
+const Scene3D = lazy(() => import("./bg/Scene3D"));
+
+const MOTIF_SCENE: Record<Motif, SceneKind> = {
+  papers: "papers",
+  constellation: "network",
+  lens: "lens",
+  timeline: "timeline",
+  seal: "seal",
+  chart: "chart",
+};
+
 export function PageHero({
   title,
   lead,
   actions,
   motif,
+  scene,
   kicker,
   children,
 }: {
@@ -134,29 +151,43 @@ export function PageHero({
   lead?: ReactNode;
   actions?: ReactNode;
   motif: Motif;
+  /** the 3D object on the right; by default the one that matches the motif */
+  scene?: SceneKind;
   kicker?: ReactNode;
   children?: ReactNode;
 }) {
   const Art = MOTIFS[motif];
+  const [drawn, setDrawn] = useState(false);
+  // three.js is fetched only once the page has settled
+  const idle = useIdle();
   return (
     <section className="relative left-1/2 right-1/2 -mx-[50vw] -mt-6 mb-8 w-screen overflow-hidden bg-night text-white sm:-mt-8">
       <Aurora className="opacity-80" />
-      <svg
-        viewBox="0 0 380 260"
-        className="pointer-events-none absolute -right-6 top-1/2 hidden h-[115%] -translate-y-1/2 md:block"
-        aria-hidden
-      >
-        <Art />
-      </svg>
+      <NightFloor className="opacity-60" />
+      <Grain className="grain-dark" />
+      {/* the page's subject as a small 3D object; the drawn motif stays until it is ready, or for good without WebGL */}
+      <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[min(600px,42%)] lg:block">
+        <svg
+          viewBox="0 0 380 260"
+          className={clsx("absolute -right-6 top-1/2 h-[115%] -translate-y-1/2 transition-opacity duration-700", drawn && "opacity-0")}
+          aria-hidden
+        >
+          <Art />
+        </svg>
+        <Suspense fallback={null}>
+          {idle && <Scene3D kind={scene ?? MOTIF_SCENE[motif]} onReady={() => setDrawn(true)} className="absolute inset-0" />}
+        </Suspense>
+      </div>
       <div className="absolute inset-x-0 bottom-0 h-px bg-white/10" aria-hidden />
-      <div className="relative mx-auto flex max-w-[1480px] flex-wrap items-end justify-between gap-6 px-4 pb-9 pt-10 sm:px-6">
-        <div className="max-w-[720px]">
+      {/* text and buttons on the left; the right side belongs to the 3D object */}
+      <div className="relative mx-auto max-w-[1480px] px-4 pb-10 pt-11 sm:px-6 md:min-h-[252px]">
+        <div className="max-w-[720px] lg:max-w-[min(720px,56%)]">
           {kicker && <div className="mb-2 text-[13.5px] text-white/60">{kicker}</div>}
           <h1 className={clsx("font-serif text-[34px] font-semibold leading-tight tracking-[-0.015em] sm:text-[40px]")}>{title}</h1>
           {lead && <p className="mt-2 max-w-[64ch] text-[15.5px] leading-relaxed text-white/70">{lead}</p>}
           {children}
+          {actions && <div className="relative mt-5 flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
-        {actions && <div className="relative flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </section>
   );

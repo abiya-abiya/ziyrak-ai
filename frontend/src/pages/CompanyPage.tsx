@@ -60,6 +60,7 @@ export function CompanyPage() {
     <>
       <PageHero
         motif="constellation"
+        scene="tower"
         kicker="Kompaniya grafi"
         title={company}
         lead={

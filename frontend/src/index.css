@@ -391,6 +391,113 @@
   .desk-zoom:hover {
     background: rgb(255 255 255 / 0.14);
   }
+  /* ------------------------------------------------------------------ page backdrops */
+  .mesh-backdrop {
+    isolation: isolate;
+    background:
+      radial-gradient(120% 70% at 50% -10%, #f8fafd 0%, transparent 60%),
+      linear-gradient(180deg, #f2f5f9 0%, #eef1f6 50%, #e8ecf3 100%);
+  }
+  .mesh-blob {
+    position: absolute;
+    width: 62vmax;
+    height: 62vmax;
+    border-radius: 999px;
+    will-change: transform;
+  }
+  .mesh-1 {
+    left: -22vmax;
+    top: -26vmax;
+    background: radial-gradient(closest-side, rgb(42 82 176 / 0.26), transparent);
+    animation: mesh-a 48s ease-in-out infinite alternate;
+  }
+  .mesh-2 {
+    right: -24vmax;
+    top: 4vmax;
+    background: radial-gradient(closest-side, rgb(22 169 158 / 0.22), transparent);
+    animation: mesh-b 60s ease-in-out infinite alternate;
+  }
+  .mesh-3 {
+    left: 10vmax;
+    bottom: -34vmax;
+    background: radial-gradient(closest-side, rgb(255 216 107 / 0.36), transparent);
+    animation: mesh-c 66s ease-in-out infinite alternate;
+  }
+  .mesh-4 {
+    right: -6vmax;
+    bottom: -30vmax;
+    background: radial-gradient(closest-side, rgb(255 107 94 / 0.15), transparent);
+    animation: mesh-a 72s ease-in-out infinite alternate-reverse;
+  }
+  .mesh-deep .mesh-1 {
+    background: radial-gradient(closest-side, rgb(42 82 176 / 0.3), transparent);
+  }
+  .mesh-deep .mesh-2 {
+    background: radial-gradient(closest-side, rgb(22 169 158 / 0.26), transparent);
+  }
+  .mesh-deep .mesh-3 {
+    background: radial-gradient(closest-side, rgb(255 216 107 / 0.42), transparent);
+  }
+  .mesh-pattern {
+    mask-image: radial-gradient(90% 60% at 50% 0%, #000, transparent 72%);
+  }
+  /* fine grain keeps the soft gradients from banding */
+  .grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .grain-dark {
+    opacity: 0.1;
+    mix-blend-mode: overlay;
+  }
+  /* night bands: a grid floor in perspective, running toward the horizon */
+  .night-floor {
+    position: absolute;
+    left: -40%;
+    right: -40%;
+    bottom: 0;
+    height: 100%;
+    background-image:
+      linear-gradient(rgb(140 170 255 / 0.22) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(140 170 255 / 0.22) 1px, transparent 1px);
+    background-size: 60px 60px;
+    transform: rotateX(74deg);
+    transform-origin: 50% 100%;
+    mask-image: linear-gradient(to top, #000 5%, transparent 75%);
+    animation: floor-run 16s linear infinite;
+  }
+  /* white sections: fine dots under a soft spotlight */
+  .dot-field {
+    background-image:
+      radial-gradient(60% 50% at 50% 35%, rgb(42 82 176 / 0.07), transparent 70%),
+      radial-gradient(rgb(31 63 143 / 0.16) 1px, transparent 1.5px);
+    background-size:
+      100% 100%,
+      22px 22px;
+    mask-image: radial-gradient(75% 65% at 50% 40%, #000, transparent 78%);
+  }
+  .corner-glow {
+    position: absolute;
+    z-index: -1;
+    width: 46vmax;
+    height: 46vmax;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  .corner-glow-a {
+    right: -18vmax;
+    top: -20vmax;
+    background: radial-gradient(closest-side, rgb(255 216 107 / 0.28), transparent);
+  }
+  .corner-glow-b {
+    left: -18vmax;
+    bottom: -22vmax;
+    background: radial-gradient(closest-side, rgb(22 169 158 / 0.16), transparent);
+  }
   .desk-zoom-full {
     color: #ffd86b;
   }
@@ -554,6 +661,29 @@
   }
 }
 
+@keyframes mesh-a {
+  to {
+    transform: translate3d(9vmax, 7vmax, 0) scale(1.12);
+  }
+}
+@keyframes mesh-b {
+  to {
+    transform: translate3d(-11vmax, 9vmax, 0) scale(0.9);
+  }
+}
+@keyframes mesh-c {
+  to {
+    transform: translate3d(7vmax, -9vmax, 0) scale(1.1);
+  }
+}
+@keyframes floor-run {
+  to {
+    background-position:
+      0 60px,
+      0 0;
+  }
+}
+
 @keyframes desk-enter {
   from {
     opacity: 0.35;
@@ -625,7 +755,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .desk-enter,
-  .desk-root .desk-seal::before {
+  .desk-root .desk-seal::before,
+  .mesh-blob,
+  .night-floor {
     animation: none;
   }
 }
