@@ -96,6 +96,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="hidden text-[17px] font-semibold tracking-[-0.01em] sm:inline">Ziyrak AI</span>
             </NavLink>
             <nav className="no-scrollbar flex min-w-0 items-center gap-5 overflow-x-auto sm:gap-6" aria-label="Asosiy bölimlar">
+              <NavItem to="/radar">Radar</NavItem>
               <NavItem to="/hujjatlar">Hujjatlar</NavItem>
               <NavItem to="/kolleksiyalar">Kolleksiyalar</NavItem>
               <NavItem to={versionId ? `/tahlil/${versionId}` : "/tahlil"}>Tahlil</NavItem>

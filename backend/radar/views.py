@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 
 from core import library, services
 from core.views import _law_json, _titles
-from ziyrak.market import factors, risk, screens, series, synthetic
+from ziyrak.market import catalog, factors, risk, screens, series, synthetic
 from ziyrak.market.memo import build_memo, select_signals
 
 from . import models as m
@@ -142,6 +142,7 @@ class OverviewView(APIView):
                     "reviewed": m.Signal.objects.exclude(decision="pending").count(),
                 },
                 "markets": rows,
+                "groups": catalog.groups(),
             }
         )
 

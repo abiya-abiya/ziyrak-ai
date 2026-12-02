@@ -207,6 +207,8 @@ export interface RadarOverview {
   live: RadarLive;
   totals: { markets: number; sellers: number; lots_today: number; signals_open: number; reviewed: number };
   markets: RadarMarketRow[];
+  /** group code -> Uzbek title */
+  groups: Record<string, string>;
 }
 
 export interface RadarSignal {

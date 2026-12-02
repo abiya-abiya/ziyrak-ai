@@ -301,3 +301,6 @@ export function CollectionDialog({
     </>
   );
 }
+
+/** The library dialogs' frame (stripe, title, close button), for other pages' dialogs. */
+export { Shell as DialogShell };

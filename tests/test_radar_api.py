@@ -30,6 +30,7 @@ def test_overview_sorted_by_risk(api):
     for key in ("code", "title", "group", "unit", "auto", "synthetic_share", "last_price", "change_7d", "change_30d", "spark", "retail"):
         assert key in row
     assert r["live"]["demo"] is False
+    assert r["groups"]["energy"] == "Yoqilği va energetika"
 
 
 def test_market_detail_series_lengths_match_days(api):

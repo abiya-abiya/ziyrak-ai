@@ -7,7 +7,7 @@ import { SEVERITY_TONE } from "../lib/labels";
 import type { Severity } from "../lib/types";
 import { AnimatedNumber, ProgressRing, Reveal, SpotlightCard } from "./fx";
 
-function Kpi({
+export function Kpi({
   icon,
   label,
   children,
