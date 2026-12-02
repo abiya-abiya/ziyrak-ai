@@ -263,10 +263,17 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
 
 
 def inject_collusion(
-    market: str, product: str, base_price: float, days: list[date], members: int = 4, jump: float = 0.14
+    market: str,
+    product: str,
+    base_price: float,
+    days: list[date],
+    members: int = 4,
+    jump: float = 0.14,
+    contracts: int = 40,
+    cut: float = 0.5,
 ) -> list[Lot]:
     """Lots of `members` invented sellers over the last 15 trading days: ten calm days, then a joint
-    jump with cut volumes. Used by the live demo; the caller stores them as simulated rows."""
+    jump with volumes cut to `cut`. Used by the live demo; the caller stores them as simulated rows."""
     rng = random.Random(f"{market}-{len(days)}-{members}")
     window = days[-15:]
     out = []
@@ -278,7 +285,7 @@ def inject_collusion(
             out.append(
                 Lot(
                     source="simulation", lot_id=f"SIM-{market}-{m}-{d.isoformat()}", product=product, seller=seller, unit="тонна",
-                    volume=1.0, start_price=round(price, -2), contracts=20 if hot else 40, warehouse="Simulyatsiya ombori",
+                    volume=1.0, start_price=round(price, -2), contracts=max(1, round(contracts * cut)) if hot else contracts, warehouse="Simulyatsiya ombori",
                     trade_day=d, trade_window="11:00-11:20", observed_at=datetime.combine(d, time(10, 0)), synthetic=True,
                 )
             )

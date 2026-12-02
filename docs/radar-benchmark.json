@@ -76,7 +76,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 6.0,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -386,7 +386,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 4.0,
-   "signals": 8,
+   "signals": 9,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -479,7 +479,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 5.5,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -572,7 +572,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 5.5,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -603,7 +603,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 3.5,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -634,7 +634,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 4.0,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -758,7 +758,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 4.5,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -820,7 +820,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 5.5,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -851,7 +851,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 5.0,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,
@@ -913,7 +913,7 @@
    "recall": 1.0,
    "fp_innocent": 0,
    "median_delay_days": 4.5,
-   "signals": 7,
+   "signals": 8,
    "by_kind": {
     "dominant_spike": {
      "planted": 1,

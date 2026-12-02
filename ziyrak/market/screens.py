@@ -27,7 +27,7 @@ KINDS: dict[str, dict] = {
 }
 
 # parallel_price
-PAR_WINDOW, PAR_MIN_RISE, PAR_SHARE, MIN_SELLERS = 5, 0.05, 0.7, 3
+PAR_WINDOW, PAR_MIN_RISE, PAR_SHARE, PAR_VOL_SHARE, MIN_SELLERS = 5, 0.05, 0.7, 0.65, 3
 # price_rigidity
 RIG_WINDOW, RIG_BASE, RIG_RATIO, RIG_MIN_RISE = 10, 30, 0.4, 0.03
 # supply_withholding
@@ -122,13 +122,17 @@ def parallel_price(panel: Panel, adj) -> list[SignalDraft]:
             continue
         rises = {s: c for s, c in changes.items() if c >= PAR_MIN_RISE}
         share = len(rises) / len(changes)
-        if len(rises) < MIN_SELLERS or share < PAR_SHARE:
+        # most sellers, or fewer sellers who hold most of the supply (in the propane case 12 of 31 colluded)
+        vol = {s: sum(panel.offered[s][i0 : i + 1]) for s in changes}
+        vol_share = sum(vol[s] for s in rises) / (sum(vol.values()) or 1.0)
+        if len(rises) < MIN_SELLERS or (share < PAR_SHARE and vol_share < PAR_VOL_SHARE):
             continue
+        share = max(share, vol_share)
         mid = median(rises.values())
         score = share * min(1.0, mid / 0.15)
         out.append(
             _draft(panel, "parallel_price", i0, i, score, rises, {
-                "share": _r(share), "median_rise": _r(mid), "active": len(changes),
+                "share": _r(share), "volume_share": _r(vol_share), "median_rise": _r(mid), "active": len(changes),
                 "changes": {s: _r(c) for s, c in changes.items()},
             })
         )
