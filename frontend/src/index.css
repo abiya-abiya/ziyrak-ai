@@ -873,3 +873,44 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ print: the market report on A4 */
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  /* the app's chrome, the hero and every control stay on screen only */
+  .app-header,
+  [role="tablist"],
+  button,
+  .no-print,
+  .mesh-backdrop,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+  .print-avoid {
+    break-inside: avoid;
+  }
+  .print-break {
+    break-before: page;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}

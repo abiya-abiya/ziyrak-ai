@@ -49,6 +49,7 @@ export const urls = {
     market: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}`,
     affiliations: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}/affiliations`,
     memo: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}/memo.docx`,
+    summary: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}/summary`,
     seller: (id: number) => `/api/radar/sellers/${id}`,
     review: (id: number) => `/api/radar/signals/${id}/review`,
     laws: (id: number) => `/api/radar/signals/${id}/laws`,
@@ -133,6 +134,7 @@ export const api = {
     stats: () => request<RadarStats>(urls.radar.stats()),
     market: (code: string) => request<RadarMarketDetail>(urls.radar.market(code)),
     affiliations: (code: string) => request<RadarAffiliation[]>(urls.radar.affiliations(code)),
+    summary: (code: string) => request<{ summary: string; draft: boolean; signals: number[] }>(urls.radar.summary(code)),
     seller: (id: number) => request<RadarSellerDetail>(urls.radar.seller(id)),
     review: (id: number, decision: Decision, note = "") =>
       request<RadarSignal>(urls.radar.review(id), postJson({ decision, note })),

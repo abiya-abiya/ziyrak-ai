@@ -128,3 +128,12 @@ def test_market_code_with_colon_and_slash_safe(api):
     assert r.status_code == 200 and r.json()["market"]["code"] == code
     assert api.get(f"/api/radar/markets/{quote(code, safe='')}/affiliations").status_code == 200
     assert api.get("/api/radar/markets/nope%2Fx").status_code == 404
+
+
+def test_summary_is_a_draft_until_something_is_confirmed(api):
+    r = api.get("/api/radar/markets/lpg/summary").json()
+    assert r["draft"] is True and r["summary"] and len(r["signals"]) >= 2
+    sid = r["signals"][0]
+    api.post(f"/api/radar/signals/{sid}/review", {"decision": "confirmed", "note": ""}, format="json")
+    r = api.get("/api/radar/markets/lpg/summary").json()
+    assert r["draft"] is False and r["signals"] == [sid]

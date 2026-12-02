@@ -89,7 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <Tooltip.Provider>
       <div className="min-h-dvh">
         <MeshBackdrop fixed />
-        <header className="sticky top-0 z-30 border-b border-rule bg-sheet/95 backdrop-blur supports-[backdrop-filter]:bg-sheet/85">
+        <header className="app-header sticky top-0 z-30 border-b border-rule bg-sheet/95 backdrop-blur supports-[backdrop-filter]:bg-sheet/85">
           <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 sm:gap-8 sm:px-6">
             <NavLink to="/" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, boş sahifa">
               <Logo className="size-9" />

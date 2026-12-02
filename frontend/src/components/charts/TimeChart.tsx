@@ -94,7 +94,7 @@ export function TimeChart({
 
   const hasBars = series.some((s) => s.kind === "bar");
   const ends = series.filter((s) => s.emphasis && s.kind === "line");
-  const right = ends.length && ends.length <= 3 ? 76 : 14;
+  const right = ends.length && ends.length <= 3 ? 104 : 14;
   const plotW = Math.max(10, width - M.left - right);
   const plotH = height - M.top - M.bottom;
   const n = days.length;
@@ -134,6 +134,17 @@ export function TimeChart({
       return { ...b, a, z, x0, w: x1 - x0 };
     })
     .filter((b): b is NonNullable<typeof b> => !!b);
+  // band labels take one of two rows; a label that fits neither is left to the tooltip
+  const labelRow = new Map<(typeof bandRects)[number], number>();
+  const rowEnd = [-Infinity, -Infinity];
+  for (const b of [...bandRects].sort((p, q) => p.x0 - q.x0)) {
+    const w = Math.min(b.label.length * 6.2 + 12, Math.max(b.w, 0));
+    if (b.w < 70) continue;
+    const row = rowEnd.findIndex((end) => b.x0 >= end + 4);
+    if (row < 0) continue;
+    labelRow.set(b, row);
+    rowEnd[row] = b.x0 + w;
+  }
 
   const colourOf = (s: TimeSeries) => s.color ?? MUTED;
   // quiet series first, so coloured lines and the emphasis line sit on top
@@ -280,8 +291,8 @@ export function TimeChart({
                   >
                     <rect x={b.x0} y={M.top} width={b.w} height={plotH} fill={BAND[b.tone]} opacity={0.08} />
                     <rect x={b.x0} y={M.top} width={b.w} height={3} rx={1.5} fill={BAND[b.tone]} opacity={0.75} />
-                    {b.w > 70 && (
-                      <text x={b.x0 + 6} y={M.top + 16} fontSize={11} fontWeight={600} fill={INK_FAINT}>
+                    {labelRow.has(b) && (
+                      <text x={b.x0 + 6} y={M.top + 16 + labelRow.get(b)! * 14} fontSize={11} fontWeight={600} fill={INK_FAINT}>
                         {b.label.length * 6 > b.w - 10 ? `${b.label.slice(0, Math.max(3, Math.floor((b.w - 16) / 6)))}…` : b.label}
                       </text>
                     )}
@@ -340,7 +351,7 @@ export function TimeChart({
                   <g key={s.id} pointerEvents="none">
                     <circle cx={geo.x(i)} cy={y} r={4} fill={colourOf(s)} stroke="#fff" strokeWidth={2} />
                     <text x={geo.x(i) + 10} y={y} dy="0.32em" fontSize={12} fontWeight={600} fill="#16213b">
-                      {s.label.length > 10 ? `${s.label.slice(0, 9)}…` : s.label}
+                      {s.label.length > 14 ? `${s.label.slice(0, 13)}…` : s.label}
                     </text>
                   </g>
                 ))}

@@ -16,7 +16,9 @@ import { CompanyPage } from "./pages/CompanyPage";
 import { DirectivePage } from "./pages/DirectivePage";
 import { DocumentsPage } from "./pages/DocumentsPage";
 import { LandingPage } from "./pages/LandingPage";
+import { MarketPage } from "./pages/MarketPage";
 import { RadarPage } from "./pages/RadarPage";
+import { SellerPage } from "./pages/SellerPage";
 import { StatsPage } from "./pages/StatsPage";
 
 const queryClient = new QueryClient({
@@ -38,6 +40,8 @@ createRoot(document.getElementById("root")!).render(
               }
             >
               <Route path="/radar" element={<RadarPage />} />
+              <Route path="/radar/bozor/:code" element={<MarketPage />} />
+              <Route path="/radar/sotuvchi/:id" element={<SellerPage />} />
               <Route path="/hujjatlar" element={<DocumentsPage />} />
               <Route path="/kolleksiyalar" element={<CollectionsPage />} />
               <Route path="/kolleksiyalar/:collectionId" element={<CollectionsPage />} />

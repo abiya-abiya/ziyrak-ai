@@ -325,6 +325,17 @@ class SimulateView(APIView):
         return Response({"removed": clear_simulated()})
 
 
+class MarketSummaryView(APIView):
+    """The report's summary paragraph: confirmed signals, or every pending one as a draft."""
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request, code: str):
+        market = _market(code)
+        signals = [signal_json(s) for s in market.signals.prefetch_related("sellers")]
+        chosen, draft = select_signals(signals)
+        return Response({"summary": services.get_llm().report_summary(market.title, chosen), "draft": draft, "signals": [s["id"] for s in chosen]})
+
+
 class MemoView(APIView):
     """The market's evidence memo as DOCX: confirmed signals, or every pending one as a draft."""
 
