@@ -22,17 +22,26 @@ def _aware(dt: datetime) -> datetime:
     return timezone.make_aware(dt) if timezone.is_naive(dt) else dt
 
 
-def market_for(product: str) -> m.Market:
+def market_for(product: str, cache: dict | None = None) -> m.Market:
     d = catalog.classify(product)
+    if cache is not None and d.code in cache:
+        return cache[d.code]
     obj, _ = m.Market.objects.get_or_create(
         code=d.code,
         defaults={"title": d.title, "unit": d.unit, "group": d.group, "auto": d.auto, "fx_beta": d.fx_beta},
     )
+    if cache is not None:
+        cache[d.code] = obj
     return obj
 
 
-def seller_for(name: str, synthetic: bool = False, simulated: bool = False) -> m.Seller:
-    obj, _ = m.Seller.objects.get_or_create(name=name.strip()[:300], synthetic=synthetic, simulated=simulated)
+def seller_for(name: str, synthetic: bool = False, simulated: bool = False, cache: dict | None = None) -> m.Seller:
+    key = (name.strip()[:300], synthetic, simulated)
+    if cache is not None and key in cache:
+        return cache[key]
+    obj, _ = m.Seller.objects.get_or_create(name=key[0], synthetic=synthetic, simulated=simulated)
+    if cache is not None:
+        cache[key] = obj
     return obj
 
 
@@ -48,16 +57,21 @@ def _normalized(market: m.Market, unit: str, qty: float) -> float:
 @transaction.atomic
 def ingest_lots(lots: Iterable[Lot], simulated: bool = False) -> int:
     """Store lots; a lot seen again on the same day updates its row. Returns rows added."""
-    added = 0
+    lots = [lot for lot in lots if lot.product.strip()]
+    markets: dict = {}
+    sellers: dict = {}
+    existing = {
+        (o.lot_id, o.day): o
+        for o in m.LotObs.objects.filter(simulated=simulated, lot_id__in={lot.lot_id for lot in lots})
+    }
+    fresh: dict[tuple, m.LotObs] = {}
     for lot in lots:
-        if not lot.product.strip():
-            continue
-        market = market_for(lot.product)
+        market = market_for(lot.product, markets)
         per_contract = _normalized(market, lot.unit, lot.volume) or 1.0
         seen = _aware(lot.observed_at)
         values = {
             "market": market,
-            "seller": seller_for(lot.seller, lot.synthetic or simulated, simulated),
+            "seller": seller_for(lot.seller, lot.synthetic or simulated, simulated, sellers),
             "window": lot.trade_window,
             "product": lot.product[:400],
             "unit_price": lot.start_price / per_contract,
@@ -67,16 +81,17 @@ def ingest_lots(lots: Iterable[Lot], simulated: bool = False) -> int:
             "last_seen": seen,
             "synthetic": lot.synthetic or simulated,
         }
-        obj, created = m.LotObs.objects.get_or_create(
-            lot_id=lot.lot_id, day=lot.trade_day, simulated=simulated, defaults={**values, "first_seen": seen}
-        )
-        if created:
-            added += 1
-        else:
-            for k, v in values.items():
-                setattr(obj, k, v)
+        key = (lot.lot_id, lot.trade_day)
+        obj = existing.get(key) or fresh.get(key)
+        if obj is None:
+            fresh[key] = m.LotObs(lot_id=lot.lot_id, day=lot.trade_day, simulated=simulated, first_seen=seen, **values)
+            continue
+        for k, v in values.items():
+            setattr(obj, k, v)
+        if obj.pk:
             obj.save()
-    return added
+    m.LotObs.objects.bulk_create(fresh.values(), batch_size=2000)
+    return len(fresh)
 
 
 def _deal_key(deal: Deal, occurrence: int) -> str:
@@ -87,35 +102,42 @@ def _deal_key(deal: Deal, occurrence: int) -> str:
 @transaction.atomic
 def ingest_deals(deals: Iterable[Deal], simulated: bool = False) -> int:
     """Store deals. Identical rows on one page are distinct deals, so their order on the page is in the key."""
-    added = 0
+    markets: dict = {}
     seen: Counter = Counter()
+    rows: dict[str, tuple[Deal, str]] = {}
     for deal in deals:
         if not deal.product.strip():
             continue
         ident = (deal.day, deal.deal_no, deal.contract_no, deal.product, deal.qty, deal.total)
         seen[ident] += 1
-        key = _deal_key(deal, seen[ident]) if not simulated else "sim-" + _deal_key(deal, seen[ident])[:36]
-        if m.DealRow.objects.filter(row_key=key).exists():
+        key = _deal_key(deal, seen[ident])
+        rows["sim-" + key[:36] if simulated else key] = (deal, key)
+    known = set(m.DealRow.objects.filter(row_key__in=list(rows)).values_list("row_key", flat=True))
+    batch = []
+    for row_key, (deal, _) in rows.items():
+        if row_key in known:
             continue
-        market = market_for(deal.product)
+        market = market_for(deal.product, markets)
         qty = _normalized(market, deal.unit, deal.qty) or deal.qty
-        m.DealRow.objects.create(
-            market=market,
-            row_key=key,
-            deal_no=deal.deal_no[:40],
-            contract_no=deal.contract_no[:40],
-            product=deal.product[:400],
-            day=deal.day,
-            price=deal.total / qty if qty else deal.total,
-            qty=qty,
-            total=deal.total,
-            kind=deal.kind[:40],
-            status=deal.status[:60],
-            synthetic=deal.synthetic or simulated,
-            simulated=simulated,
+        batch.append(
+            m.DealRow(
+                market=market,
+                row_key=row_key,
+                deal_no=deal.deal_no[:40],
+                contract_no=deal.contract_no[:40],
+                product=deal.product[:400],
+                day=deal.day,
+                price=deal.total / qty if qty else deal.total,
+                qty=qty,
+                total=deal.total,
+                kind=deal.kind[:40],
+                status=deal.status[:60],
+                synthetic=deal.synthetic or simulated,
+                simulated=simulated,
+            )
         )
-        added += 1
-    return added
+    m.DealRow.objects.bulk_create(batch, batch_size=2000)
+    return len(batch)
 
 
 def _retail_market(row: RetailRow, market_of: Callable[[str], str | None] | None) -> m.Market | None:
@@ -138,11 +160,16 @@ def ingest_retail(
 ) -> int:
     """Store retail receipt lines. `market_of` maps an MXIK code to a market code for real feeds."""
     batch = []
+    markets: dict = {}
+    sellers: dict = {}
     for row in rows:
-        market = _retail_market(row, market_of)
+        mkey = row.mxik
+        if mkey not in markets:
+            markets[mkey] = _retail_market(row, market_of)
+        market = markets[mkey]
         if market is None:
             continue
-        seller = seller_for(row.seller_name, row.synthetic or simulated, simulated)
+        seller = seller_for(row.seller_name, row.synthetic or simulated, simulated, sellers)
         if row.seller_tin and not seller.tin:
             seller.tin = row.seller_tin
             seller.region = seller.region or row.region
@@ -159,7 +186,7 @@ def ingest_retail(
                 simulated=simulated,
             )
         )
-    m.RetailObs.objects.bulk_create(batch)
+    m.RetailObs.objects.bulk_create(batch, batch_size=2000)
     return len(batch)
 
 
