@@ -197,7 +197,7 @@ BANNED = ("kartel aniqlandi", "aybdor", "jinoyat")
 PROSE_SYSTEM = (
     "Sen Raqobat qömitasi inspektori uçun bozor signalini tuşuntirasan. Özbek tilida, 2026-yilgi lotin "
     "alifbosida (Ö, Ğ, Ş, Ç, ʼ) yoz. Faqat berilgan sonlardan foydalan, yangi son yoki fakt qöşma. "
-    "Neytral yoz: signal tekşiriş uçun ishora, ayblov emas. \"aybdor\", \"jinoyat\", \"kartel aniqlandi\" "
+    "Neytral yoz: signal tekşiriş uçun işora, ayblov emas. \"aybdor\", \"jinoyat\", \"kartel aniqlandi\" "
     "kabi sözlarni işlatma. Qonun moddasini faqat berilgan röyxatdan esla."
 )
 EXPLAIN_SCHEMA = {
@@ -254,7 +254,7 @@ def summary_template(market_title: str, signals: list[dict]) -> str:
     kinds = ", ".join(sorted({str(s.get("kind_label", s.get("kind"))) for s in signals}))
     return (
         f"{market_title} bozorida {len(signals)} ta signal bor ({kinds}); {confirmed} tasi inspektor tomonidan "
-        "tasdiqlangan. Har bir signal dalillari va moddalari quyida berilgan; ular tekşiriş uçun ishora, ayblov emas."
+        "tasdiqlangan. Har bir signal dalillari va moddalari quyida berilgan; ular tekşiriş uçun işora, ayblov emas."
     )
 
 

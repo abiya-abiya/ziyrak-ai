@@ -12,5 +12,6 @@ urlpatterns = [
     path("signals/<int:signal_id>/review", views.SignalReviewView.as_view()),
     path("signals/<int:signal_id>/laws", views.SignalLawsView.as_view()),
     re_path(r"^markets/(?P<code>[^/]+)/affiliations$", views.MarketAffiliationsView.as_view()),
+    re_path(r"^markets/(?P<code>[^/]+)/memo\.docx$", views.MemoView.as_view()),
     re_path(r"^markets/(?P<code>[^/]+)$", views.MarketView.as_view()),
 ]

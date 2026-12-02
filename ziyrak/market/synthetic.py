@@ -117,7 +117,7 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
 
     def name() -> str:
         while True:
-            cand = f"Namuna {rng.choice(NAME_WORDS)} MChJ {rng.randint(1, 99)}"
+            cand = f"Namuna {rng.choice(NAME_WORDS)} MÇJ {rng.randint(1, 99)}"
             if cand not in used_names:
                 used_names.add(cand)
                 return cand
@@ -230,7 +230,7 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
             for region in REGIONS:
                 lag = rng.randint(3, 6)
                 markup = rng.uniform(1.25, 1.4)
-                shops = [f"Namuna Dökon MChJ {region[:3]}{j}" for j in range(1, 4)]
+                shops = [f"Namuna Dökon MÇJ {region[:3]}{j}" for j in range(1, 4)]
                 for i, d in enumerate(dlist):
                     ref = level_ref[max(0, i - lag)]
                     if region in retail_stuck and wholesale_drop and i >= wholesale_drop[0]:
@@ -278,7 +278,7 @@ def inject_collusion(
     window = days[-15:]
     out = []
     for m in range(1, members + 1):
-        seller = f"Simulyatsiya Savdo MChJ {m}"
+        seller = f"Simulyatsiya Savdo MÇJ {m}"
         for i, d in enumerate(window):
             hot = i >= len(window) - 5
             price = base_price * (1 + jump if hot else 1) * (1 + rng.gauss(0, 0.004))

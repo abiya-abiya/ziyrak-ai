@@ -62,8 +62,8 @@ def test_import_retail_csv(tmp_path):
     p = tmp_path / "r.csv"
     p.write_text(
         "at,mxik,seller_tin,seller_name,region,price,qty\n"
-        "2026-11-02T12:00:00,SYN-flour_1,970000101,Namuna Dökon MChJ 1,Toşkent,6500,1\n"
-        "2026-11-02T12:05:00,SYN-unknown,970000102,Namuna Dökon MChJ 2,Toşkent,6600,1\n",
+        "2026-11-02T12:00:00,SYN-flour_1,970000101,Namuna Dökon MÇJ 1,Toşkent,6500,1\n"
+        "2026-11-02T12:05:00,SYN-unknown,970000102,Namuna Dökon MÇJ 2,Toşkent,6600,1\n",
         encoding="utf-8",
     )
     call_command("radar_import_retail", str(p))

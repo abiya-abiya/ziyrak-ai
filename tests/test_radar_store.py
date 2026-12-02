@@ -9,7 +9,7 @@ pytestmark = pytest.mark.django_db
 T0 = datetime(2026, 12, 2, 9, 50)
 
 
-def _lot(lot_id="1", seller="Namuna Savdo MChJ 1", product="Сжиженный газ", price=8_000_000.0, **kw):
+def _lot(lot_id="1", seller="Namuna Savdo MÇJ 1", product="Сжиженный газ", price=8_000_000.0, **kw):
     base = dict(
         source="uzex", lot_id=lot_id, product=product, seller=seller, unit="тонна", volume=1.0,
         start_price=price, contracts=20, warehouse="Namuna ombor", trade_day=date(2026, 12, 2),
@@ -26,7 +26,7 @@ def test_ingest_lots_creates_market_and_seller():
     assert ingest_lots([_lot()]) == 1
     lot = m.LotObs.objects.get()
     assert lot.market.code == "lpg"
-    assert lot.seller.name == "Namuna Savdo MChJ 1"
+    assert lot.seller.name == "Namuna Savdo MÇJ 1"
     assert lot.unit_price == 8_000_000.0
     assert lot.offered == 20.0
 
@@ -65,7 +65,7 @@ def test_ingest_retail_by_synthetic_mxik():
     from radar import models as m
     from radar.store import ingest_retail
 
-    row = RetailRow(T0, "SYN-flour_1", "900000001", "Namuna Dökon MChJ 1", "Toşkent", 6500.0, 1)
+    row = RetailRow(T0, "SYN-flour_1", "900000001", "Namuna Dökon MÇJ 1", "Toşkent", 6500.0, 1)
     assert ingest_retail([row]) == 1
     obs = m.RetailObs.objects.get()
     assert obs.market.code == "flour_1" and obs.synthetic
@@ -92,7 +92,7 @@ def test_clear_simulated_keeps_real():
     from radar.store import clear_simulated, ingest_lots
 
     ingest_lots([_lot("1")])
-    ingest_lots([_lot("1", "Simulyatsiya MChJ 1")], simulated=True)
+    ingest_lots([_lot("1", "Simulyatsiya MÇJ 1")], simulated=True)
     assert m.LotObs.objects.count() == 2
     clear_simulated()
     assert m.LotObs.objects.count() == 1

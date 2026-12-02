@@ -10,7 +10,9 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Q
-from django.http import Http404
+import tempfile
+
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -19,9 +21,10 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core import library
+from core import library, services
 from core.views import _law_json, _titles
 from ziyrak.market import factors, risk, screens, series, synthetic
+from ziyrak.market.memo import build_memo, select_signals
 
 from . import models as m
 from .scan import _days, _groups, _no_fetch, fx_dir, panel_for, scan_market, start_scan
@@ -31,6 +34,7 @@ from .store import clear_simulated, ingest_lots
 OVERVIEW_DAYS = 60
 SPARK = 30
 BENCHMARK = Path(settings.ROOT_DIR) / "docs" / "radar-benchmark.json"
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 # ------------------------------------------------------------ json helpers
@@ -318,3 +322,34 @@ class SimulateView(APIView):
     def delete(self, request):
         self._guard()
         return Response({"removed": clear_simulated()})
+
+
+class MemoView(APIView):
+    """The market's evidence memo as DOCX: confirmed signals, or every pending one as a draft."""
+
+    @extend_schema(responses={(200, DOCX_TYPE): OpenApiTypes.BINARY})
+    def get(self, request, code: str):
+        market = _market(code)
+        panel, days, synthetic_data = panel_for(market, 120)
+        if panel is None:
+            raise Http404
+        _, ok = factors.usd_rates(days, fx_dir(synthetic_data), _no_fetch if synthetic_data else None)
+        signals = [signal_json(s) for s in market.signals.prefetch_related("sellers")]
+        sellers = [
+            {"id": s.id, "name": s.name, "synthetic": s.synthetic}
+            for s in m.Seller.objects.filter(lots__market=market).distinct()
+        ]
+        ids = {s["id"] for s in sellers}
+        affiliations = [
+            {"a": a, "b": b, "kind": k}
+            for a, b, k in m.Affiliation.objects.filter(a_id__in=ids, b_id__in=ids).values_list("a_id", "b_id", "kind")
+        ]
+        chosen, _ = select_signals(signals)
+        summary = services.get_llm().report_summary(market.title, chosen)
+        out = Path(tempfile.mkdtemp(prefix="memo-")) / "memo.docx"
+        build_memo(
+            market_row(market), signals, sellers, affiliations, summary, out,
+            period=(days[0].isoformat(), days[-1].isoformat()), factor_ok=ok,
+        )
+        name = f"dalillar-{market.code.replace(':', '-')}.docx"
+        return FileResponse(open(out, "rb"), as_attachment=True, filename=name, content_type=DOCX_TYPE)

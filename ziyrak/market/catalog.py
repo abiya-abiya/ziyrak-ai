@@ -19,7 +19,7 @@ AUTO_BETA = 0.3
 
 # Legal-form words and what follows them in a product name are the seller, not the product.
 _SELLER_TAIL = re.compile(
-    r"\s(?:АО|ОАО|ЗАО|ООО|МЧЖ|ЧП|AJ|AJ\.|MChJ|MCHJ|XK|ИП|YATT|УП|ГУП|СП|QK|ҚК)\b.*$|[«\"].*$", re.I
+    r"\s(?:АО|ОАО|ЗАО|ООО|МЧЖ|ЧП|AJ|AJ\.|MChJ|MÇJ|MCHJ|XK|ИП|YATT|УП|ГУП|СП|QK|ҚК)\b.*$|[«\"].*$", re.I
 )
 _WORD = re.compile(r"[\wʼ'-]+")
 _LATIN = str.maketrans(

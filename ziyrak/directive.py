@@ -28,6 +28,7 @@ HEADERS = ["№", "Band", "Toifa", "Qonun moddasi", "Asos"]
 SEVERITY_LABELS = {"high": "yuqori", "medium": "örta", "low": "past"}
 SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 ACCENT = RGBColor(0x1F, 0x3A, 0x5F)
+ORG_LINE = "Özbekiston Respublikasi Raqobatni rivojlantiriş va isteʼmolçilar huquqlarini himoya qiliş qömitasi"
 
 
 def law_ref_label(ref: str, titles: dict[str, str] | None = None) -> str:
@@ -56,7 +57,7 @@ def _fmt_date(value) -> str:
     return str(value or "—")
 
 
-def _shade(cell, hex_fill: str) -> None:
+def shade(cell, hex_fill: str) -> None:
     tc_pr = cell._tc.get_or_add_tcPr()
     shd = OxmlElement("w:shd")
     shd.set(qn("w:val"), "clear")
@@ -76,7 +77,7 @@ def build_directive(
     for section in d.sections:
         section.left_margin = section.right_margin = Cm(2)
 
-    org = d.add_paragraph("Özbekiston Respublikasi Raqobatni rivojlantiriş va isteʼmolçilar huquqlarini himoya qiliş qömitasi")
+    org = d.add_paragraph(ORG_LINE)
     org.alignment = WD_ALIGN_PARAGRAPH.CENTER
     org.runs[0].font.size = Pt(10)
 
@@ -111,7 +112,7 @@ def build_directive(
             cell.text = text
             cell.paragraphs[0].runs[0].bold = True
             cell.paragraphs[0].runs[0].font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-            _shade(cell, "1F3A5F")
+            shade(cell, "1F3A5F")
         for i, f in enumerate(chosen, 1):
             row = table.add_row().cells
             row[0].text = str(i)
@@ -149,3 +150,4 @@ def build_directive(
     out.parent.mkdir(parents=True, exist_ok=True)
     d.save(str(out))
     return out
+
