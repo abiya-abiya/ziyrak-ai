@@ -141,19 +141,20 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
             members = sellers[:6]
             for s in members:
                 price_mult[s] = [_ramp(i, start, 10, 0.27) for i in range(n)]
-                vol_mult[s] = [0.6 if i >= start else 1.0 for i in range(n)]
+                vol_mult[s] = [0.5 if i >= start else 1.0 for i in range(n)]
             for i in range(start, n):
                 through[i] = rng.uniform(0.96, 1.0)
             scenarios += [
                 Scenario("propan", code, "parallel_price", members, start, {"rise": 0.27}),
-                Scenario("propan", code, "supply_withholding", members, start, {"volume": -0.4}),
+                Scenario("propan", code, "supply_withholding", members, start, {"volume": -0.5}),
             ]
         elif code == "cement_42":
             start = n - 40
-            converge = (start, 1.06)
             for s in sellers:
                 premium[s] = rng.choice([0.86, 0.92, 1.0, 1.08, 1.14])
-            scenarios.append(Scenario("sement", code, "price_rigidity", list(sellers), start, {"level": 1.06}))
+            level = round(sum(premium.values()) / len(premium) * 1.08, 3)  # one agreed price, 8% over the old mean
+            converge = (start, level)
+            scenarios.append(Scenario("sement", code, "price_rigidity", list(sellers), start, {"level": level}))
         elif code == "sugar":
             start = n - 35
             big = sellers[0]
@@ -188,6 +189,7 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
             walk.append(level)
 
         index = [0.0] * n
+        level_ref = [0.0] * n
         for i, d in enumerate(dlist):
             day_value = day_qty = 0.0
             for s in sellers:
@@ -210,6 +212,9 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
                 day_value += p * contracts
                 day_qty += contracts
             index[i] = day_value / day_qty if day_qty else (index[i - 1] if i else base)
+            # the cost a shop sees: the market's level, not who happened to trade that day
+            mults = [converge[1] if converge and i >= converge[0] else premium[s] * price_mult[s][i] for s in sellers]
+            level_ref[i] = base * walk[i] * (sum(mults) / len(mults)) * fx[i] ** beta
             sold = day_qty * through[i]
             for part in (0.5, 0.3, 0.2):
                 q = round(sold * part, 1)
@@ -227,9 +232,10 @@ def generate(seed: int = 7, days: int = 120, end: date | None = None, markets: i
                 markup = rng.uniform(1.25, 1.4)
                 shops = [f"Namuna Dökon MChJ {region[:3]}{j}" for j in range(1, 4)]
                 for i, d in enumerate(dlist):
-                    ref = index[max(0, i - lag)]
+                    ref = level_ref[max(0, i - lag)]
                     if region in retail_stuck and wholesale_drop and i >= wholesale_drop[0]:
-                        ref = index[wholesale_drop[0] - 1]
+                        k0 = wholesale_drop[0] - 1  # stuck at the old cost, though still passing on the dollar
+                        ref = level_ref[k0] * (fx[max(0, i - lag)] / fx[k0]) ** beta
                     for j, shop in enumerate(shops):
                         retail.append(
                             RetailRow(

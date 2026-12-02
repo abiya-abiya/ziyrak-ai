@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date
+from math import exp, log
 from statistics import mean, median, pstdev
 
 from .factors import adjust
@@ -70,15 +71,30 @@ def _r(x: float, nd: int = 4) -> float:
 
 
 def _index(adj: dict[str, list[float | None]], offered: dict[str, list[float]], n: int) -> list[float | None]:
-    out = []
+    """A chained market index: each day moves by the volume-weighted mean log change of the sellers
+    quoting both then and within the last three days. A big seller skipping a day does not move it."""
+    out: list[float | None] = []
+    last: dict[str, tuple[float, int]] = {}
+    level: float | None = None
     for i in range(n):
         num = den = 0.0
+        present = False
         for s, vals in adj.items():
-            if vals[i] is not None:
+            v = vals[i]
+            if v is None or v <= 0:
+                continue
+            present = True
+            prev = last.get(s)
+            if prev and i - prev[1] <= 3:
                 w = offered[s][i] or 1.0
-                num += vals[i] * w
+                num += w * log(v / prev[0])
                 den += w
-        out.append(num / den if den else None)
+            last[s] = (v, i)
+        if present and level is None:
+            level = 1.0
+        elif den:
+            level *= exp(num / den)
+        out.append(level if present else None)
     return out
 
 
@@ -212,13 +228,20 @@ def pass_through(panel: Panel, adj, rates: list[float], beta: float) -> list[Sig
     out = []
     for region, prices in panel.retail.items():
         radj = adjust(prices, rates, beta)
-        for i in range(PT_WINDOW + 2, n):
+        for i in range(PT_WINDOW + PT_LAG + 2, n):
+            # wholesale over a window that ends a lag ago, against retail since that window began:
+            # a shop may answer a cost change any time within the lag, so retail is measured from its
+            # highest point while the cost was still high
             i0 = i - PT_WINDOW
-            drop = _change(idx, i0, i - PT_LAG)
+            drop = _change(idx, i0 - PT_LAG, i - PT_LAG)
             if drop is None or drop > PT_DROP:
                 continue
-            move = _change(radj, i0, i)
-            if move is None or move <= PT_RETAIL_MOVE:
+            before = [v for v in radj[i0 - PT_LAG : i0 + 1] if v is not None]
+            now = _end(radj, i)
+            if not before or now is None:
+                continue
+            move = now / max(before) - 1
+            if move <= PT_RETAIL_MOVE:
                 continue
             out.append(
                 _draft(panel, "pass_through", i0, i, abs(drop) / 0.15, [], {
@@ -236,8 +259,7 @@ def _merge(drafts: list[SignalDraft]) -> list[SignalDraft]:
         groups[(d.kind, d.scope)].append(d)
     for items in groups.values():
         items.sort(key=lambda d: d.span)
-        cur = items[0]
-        best = cur
+        cur = best = first = items[0]
         for d in items[1:]:
             if d.span[0] <= cur.span[1] + 1:
                 best = d if d.score > best.score else best
@@ -248,15 +270,17 @@ def _merge(drafts: list[SignalDraft]) -> list[SignalDraft]:
                     sellers=sorted(set(cur.sellers) | set(d.sellers)),
                 )
                 continue
-            out.append(_finish(cur, best))
-            cur = best = d
-        out.append(_finish(cur, best))
+            out.append(_finish(cur, best, first))
+            cur = best = first = d
+        out.append(_finish(cur, best, first))
     return out
 
 
-def _finish(span: SignalDraft, best: SignalDraft) -> SignalDraft:
+def _finish(span: SignalDraft, best: SignalDraft, first: SignalDraft) -> SignalDraft:
+    """The merged window, the strongest window's numbers, and the day the screen first fired."""
     window = [span.start.isoformat(), span.end.isoformat()]
-    return replace(span, score=best.score, evidence={**best.evidence, "window": window, "peak": best.evidence["window"]})
+    evidence = {**best.evidence, "window": window, "peak": best.evidence["window"], "first_fired": first.end.isoformat()}
+    return replace(span, score=best.score, evidence=evidence)
 
 
 def _boost(d: SignalDraft, groups: dict[str, str]) -> SignalDraft:
