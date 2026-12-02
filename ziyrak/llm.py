@@ -37,14 +37,6 @@ class LLMError(RuntimeError):
     """The LLM call failed (API error, refusal, missing replay record)."""
 
 
-class LLM(Protocol):
-    def triage(self, clauses: list[Clause], profile: Profile) -> dict[str, str | None]:
-        """Clause id -> suspected category, or None when the clause looks fine."""
-
-    def classify(self, clause: Clause, laws: list[LawArticle], profile: Profile) -> dict:
-        """Returns keys: unfair, category, law_refs, severity, rationale, quote."""
-
-
 def _norm(text: str) -> str:
     return to_new(text).lower()
 
@@ -197,6 +189,99 @@ def _clean_classify(raw: dict) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- market prose
+
+PROSE_VERSION = "2026-12-02.1"
+BANNED = ("kartel aniqlandi", "aybdor", "jinoyat")
+
+PROSE_SYSTEM = (
+    "Sen Raqobat qömitasi inspektori uçun bozor signalini tuşuntirasan. Özbek tilida, 2026-yilgi lotin "
+    "alifbosida (Ö, Ğ, Ş, Ç, ʼ) yoz. Faqat berilgan sonlardan foydalan, yangi son yoki fakt qöşma. "
+    "Neytral yoz: signal tekşiriş uçun ishora, ayblov emas. \"aybdor\", \"jinoyat\", \"kartel aniqlandi\" "
+    "kabi sözlarni işlatma. Qonun moddasini faqat berilgan röyxatdan esla."
+)
+EXPLAIN_SCHEMA = {
+    "type": "object",
+    "properties": {"text": {"type": "string"}},
+    "required": ["text"],
+    "additionalProperties": False,
+}
+
+
+def safe_prose(text: str | None, template: str, max_words: int | None = None) -> str:
+    """Model prose in the 2026 alphabet, or the template when it is empty, too long or accusatory."""
+    out = to_new((text or "").strip())
+    if not out:
+        return template
+    low = out.lower()
+    if any(b in low for b in BANNED):
+        log.warning("prose fell back to the template: banned wording")
+        return template
+    if max_words and len(out.split()) > max_words * 1.3:
+        return template
+    return out
+
+
+def explain_user(evidence: dict, kind_label: str, laws: list[LawArticle], template: str) -> str:
+    law_lines = "\n".join(f"- {a.id}: {a.title}" for a in laws) or "- (yöq)"
+    return (
+        f"Signal turi: {kind_label}\n"
+        f"Dalillar (JSON): {json.dumps(evidence, ensure_ascii=False, sort_keys=True)}\n"
+        f"Moddalar:\n{law_lines}\n"
+        f"Shablon matn: {template}\n\n"
+        "Inspektor uçun köpi bilan 3 gapdan iborat tuşuntiriş yoz: nima kuzatildi, qaysi sonlar, "
+        "nimani tekşiriş kerak. JSON: {\"text\": \"...\"}."
+    )
+
+
+def summary_user(market_title: str, signals: list[dict]) -> str:
+    rows = "\n".join(
+        f"- {s.get('kind_label', s.get('kind'))} {s.get('start')}–{s.get('end')}, ball {s.get('score')}, "
+        f"qaror {s.get('decision', 'pending')}: {s.get('explanation', '')}"
+        for s in signals
+    ) or "- signal yöq"
+    return (
+        f"Bozor: {market_title}\nSignallar:\n{rows}\n\n"
+        "Bozor böyiça hisobot uçun 120 sözdan oşmaydigan xulosa yoz: asosiy belgilar, qaysilari tasdiqlangan, "
+        "keyingi tekşiruv qadamlari. JSON: {\"text\": \"...\"}."
+    )
+
+
+def summary_template(market_title: str, signals: list[dict]) -> str:
+    if not signals:
+        return f"{market_title} bozorida tanlangan davrda signal yöq."
+    confirmed = sum(1 for s in signals if s.get("decision") == "confirmed")
+    kinds = ", ".join(sorted({str(s.get("kind_label", s.get("kind"))) for s in signals}))
+    return (
+        f"{market_title} bozorida {len(signals)} ta signal bor ({kinds}); {confirmed} tasi inspektor tomonidan "
+        "tasdiqlangan. Har bir signal dalillari va moddalari quyida berilgan; ular tekşiriş uçun ishora, ayblov emas."
+    )
+
+
+class LLM(Protocol):
+    def triage(self, clauses: list[Clause], profile: Profile) -> dict[str, str | None]:
+        ...
+
+    def classify(self, clause: Clause, laws: list[LawArticle], profile: Profile) -> dict:
+        ...
+
+    def explain_signal(self, evidence: dict, kind_label: str, laws: list[LawArticle], template: str) -> str:
+        ...
+
+    def report_summary(self, market_title: str, signals: list[dict]) -> str:
+        ...
+
+
+class _TemplateProse:
+    """Market prose for the offline LLMs: the templates, unchanged."""
+
+    def explain_signal(self, evidence: dict, kind_label: str, laws: list[LawArticle], template: str) -> str:
+        return template
+
+    def report_summary(self, market_title: str, signals: list[dict]) -> str:
+        return summary_template(market_title, signals)
+
+
 # ---------------------------------------------------------------- base
 
 
@@ -251,6 +336,39 @@ class _PromptLLM:
             "max_tokens": 8000,
         }
         return _clean_classify(self._call("classify", _key(PROMPT_VERSION, request), request))
+
+    def explain_signal(self, evidence: dict, kind_label: str, laws: list[LawArticle], template: str) -> str:
+        request = {
+            "model": self.analyze_model,
+            "effort": "low",
+            "system": PROSE_SYSTEM,
+            "user": explain_user(evidence, kind_label, laws, template),
+            "schema": EXPLAIN_SCHEMA,
+            "max_tokens": 2000,
+        }
+        try:
+            text = self._call("explain", _key(PROSE_VERSION, request), request).get("text")
+        except LLMError as e:
+            log.warning("signal prose fell back to the template: %s", e)
+            return template
+        return safe_prose(text, template)
+
+    def report_summary(self, market_title: str, signals: list[dict]) -> str:
+        template = summary_template(market_title, signals)
+        request = {
+            "model": self.analyze_model,
+            "effort": "low",
+            "system": PROSE_SYSTEM,
+            "user": summary_user(market_title, signals),
+            "schema": EXPLAIN_SCHEMA,
+            "max_tokens": 3000,
+        }
+        try:
+            text = self._call("summary", _key(PROSE_VERSION, request), request).get("text")
+        except LLMError as e:
+            log.warning("report summary fell back to the template: %s", e)
+            return template
+        return safe_prose(text, template, max_words=120)
 
     def stats(self) -> dict:
         total = 0.0
@@ -373,7 +491,7 @@ class ReplayLLM(_PromptLLM):
 # ---------------------------------------------------------------- offline fakes
 
 
-class FakeLLM:
+class FakeLLM(_TemplateProse):
     """Test double: rules map a substring of the clause to a classify result."""
 
     name = "fake"
@@ -411,7 +529,7 @@ class FakeLLM:
 _SENTENCE = re.compile(r"[^.!?;\n]+[.!?;]?")
 
 
-class KeywordLLM:
+class KeywordLLM(_TemplateProse):
     """Rule-based stand-in used for the demo (no API key) and as the benchmark baseline.
 
     A clause is flagged when it contains one of the profile's keywords for a
@@ -461,8 +579,63 @@ class KeywordLLM:
         return {"usage": {}, "cost_usd": 0.0, "prompt_version": "keywords"}
 
 
+# ---------------------------------------------------------------- Gemini
+
+
+class GeminiLLM(_PromptLLM):
+    """Same prompts and JSON schemas on Google's Gemini API (google-genai SDK, models.generate_content)."""
+
+    def __init__(self, settings, recorder: Recorder | None = None, client=None):
+        super().__init__(settings.gemini_model, settings.gemini_model)
+        self.recorder = recorder
+        if client is None:
+            from google import genai
+
+            client = genai.Client(api_key=settings.gemini_api_key)
+        self.client = client
+
+    def _call(self, kind: str, key: str, request: dict) -> dict:
+        if self.recorder:
+            hit = self.recorder.load(kind, key)
+            if hit is not None:
+                return hit["response"]
+        config = {
+            "system_instruction": request["system"],
+            "response_mime_type": "application/json",
+            "response_json_schema": request["schema"],
+            "max_output_tokens": request["max_tokens"],
+        }
+        try:
+            response = self.client.models.generate_content(model=request["model"], contents=request["user"], config=config)
+        except Exception as e:  # the SDK raises its own error tree; the caller only needs LLMError
+            raise LLMError(f"{kind}: {type(e).__name__}: {e}") from e
+        text = getattr(response, "text", None)
+        if not text:
+            raise LLMError(f"{kind}: empty Gemini response")
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as e:
+            raise LLMError(f"{kind}: invalid JSON: {e}") from e
+        meta = getattr(response, "usage_metadata", None)
+        usage = {
+            "input_tokens": getattr(meta, "prompt_token_count", 0) or 0,
+            "output_tokens": (getattr(meta, "candidates_token_count", 0) or 0) + (getattr(meta, "thoughts_token_count", 0) or 0),
+        }
+        self._add_usage(request["model"], usage)
+        if self.recorder:
+            self.recorder.save(kind, key, request, data, dict(usage, model=request["model"]))
+        return data
+
+
 def get_llm(settings, run_dir: Path | None = None):
-    """The LLM for the app: KeywordLLM in fake mode or without a key, else Claude."""
-    if settings.fake_llm or not settings.anthropic_api_key:
+    """The LLM for the app. ZIYRAK_LLM: auto (Claude, then Gemini, then rules), claude, gemini or keyword.
+    Fake mode and a missing key always give the rule-based KeywordLLM."""
+    mode = getattr(settings, "llm", "auto")
+    cache = Recorder(run_dir or settings.path(settings.runs_dir) / "cache")
+    if settings.fake_llm or mode == "keyword":
         return KeywordLLM()
-    return ClaudeLLM(settings, Recorder(run_dir or settings.path(settings.runs_dir) / "cache"))
+    if mode in ("auto", "claude") and settings.anthropic_api_key:
+        return ClaudeLLM(settings, cache)
+    if mode in ("auto", "gemini") and getattr(settings, "gemini_api_key", None):
+        return GeminiLLM(settings, cache)
+    return KeywordLLM()

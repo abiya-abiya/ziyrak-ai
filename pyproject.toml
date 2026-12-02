@@ -26,6 +26,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dense = ["sentence-transformers>=3.0", "torch"]
+gemini = ["google-genai>=3.0"]
 browser = ["playwright>=1.45"]
 dev = ["pytest>=8", "pytest-django>=4.9"]
 

@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 TRIAGE_MODEL = "claude-haiku-5-5"
 ANALYZE_MODEL = "claude-sonnet-5-5"
+GEMINI_MODEL = "gemini-3.8-flash"
+LLM_MODES = ("auto", "claude", "gemini", "keyword")
 
 
 def _flag(name: str) -> bool:
@@ -29,6 +31,9 @@ class Settings:
     laws_dir: str = "data/laws"
     dense: bool = False
     fake_llm: bool = False
+    llm: str = "auto"
+    gemini_api_key: str | None = None
+    gemini_model: str = GEMINI_MODEL
     extra: dict = field(default_factory=dict)
 
     def path(self, rel: str) -> Path:
@@ -48,4 +53,12 @@ def get_settings() -> Settings:
         laws_dir=os.environ.get("ZIYRAK_LAWS_DIR", "data/laws"),
         dense=_flag("ZIYRAK_DENSE"),
         fake_llm=_flag("ZIYRAK_FAKE_LLM"),
+        llm=_llm_mode(os.environ.get("ZIYRAK_LLM", "auto")),
+        gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
+        gemini_model=os.environ.get("ZIYRAK_GEMINI_MODEL", GEMINI_MODEL),
     )
+
+
+def _llm_mode(value: str) -> str:
+    v = value.strip().lower() or "auto"
+    return v if v in LLM_MODES else "auto"

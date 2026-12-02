@@ -108,6 +108,25 @@ def explain(d: screens.SignalDraft) -> str:
     return text
 
 
+def prose(d: screens.SignalDraft) -> str:
+    """The template sentence, rewritten by the LLM when one is live (the template is kept on any doubt)."""
+    template = explain(d)
+    from core import library, services
+    from ziyrak.llm import FakeLLM, KeywordLLM
+
+    llm = services.get_llm()
+    if isinstance(llm, (KeywordLLM, FakeLLM)):
+        return template
+    library.ensure_builtin()
+    laws = [a for r in d.law_refs if (a := library.article(r)) is not None]
+    label = screens.KINDS.get(d.kind, {}).get("label", d.kind)
+    try:
+        return llm.explain_signal(d.evidence, label, laws, template)
+    except Exception:  # prose is a nicety; never let it break a scan
+        log.exception("signal prose failed")
+        return template
+
+
 def _same(signal: m.Signal, d: screens.SignalDraft) -> bool:
     return (signal.evidence or {}).get("region", "") == d.evidence.get("region", "")
 
@@ -125,13 +144,14 @@ def _upsert(market: m.Market, d: screens.SignalDraft, by_name: dict[str, m.Selle
     }
     if sig is None:
         sig = m.Signal.objects.create(
-            market=market, kind=d.kind, law_refs=d.law_refs, explanation=explain(d), **values
+            market=market, kind=d.kind, law_refs=d.law_refs, explanation=prose(d), **values
         )
     else:
+        moved = sig.end != values["end"] or sig.start != values["start"]
         for k, v in values.items():
             setattr(sig, k, v)
-        if sig.decision == "pending":
-            sig.explanation = explain(d)
+        if sig.decision == "pending" and (moved or not sig.explanation):
+            sig.explanation = prose(d)  # rewritten only when the window moved: one LLM call per change
         sig.save()
     sig.sellers.set([by_name[n] for n in d.sellers if n in by_name])
     return sig
