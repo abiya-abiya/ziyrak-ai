@@ -78,6 +78,71 @@ The Tahlil "Taxta" view and the company page (`/kompaniya/<name>`) are interacti
 - **Arrange:** drag cards, fold or unfold a law, pin sticky notes, filter by decision. "Asl holga" restores the original layout. Layout, notes and the inspector's strings are kept in the browser per board; decisions and citations are saved on the server.
 - **Zoom and full size:** inside the page the wheel scrolls the page and Ctrl + wheel (or a pinch) zooms; on the full-size desk the wheel zooms. Wheel zoom glides softly around the pointer, about 20% per notch, and quick notches add up. The zoom bar has −, the scale (click: show all), + and the full-size toggle; keys: `+`, `-`, `0`, `F`, `Esc`. Zoomed out, cards switch to big-type faces.
 
+## Market radar (Bozor radari)
+
+The radar watches the whole commodity exchange (UZEX), not a fixed list of goods, and flags signs of collusion and dominance for the inspector. Every product belongs to a market: named markets come from `ziyrak/market/goods.yaml`, and an unknown product becomes an automatic market of its own.
+
+**Data layers**
+
+| Layer | Source | Notes |
+|---|---|---|
+| Lots | UZEX spot table (`/Trade/NewSpotTable`) | the seller's starting price and offered volume; only live lots are published, so history starts the day collection starts |
+| Deals | UZEX deal list (`/Trade/List`) | price and quantity per deal; UZEX does not show the seller, so sold volume and the deal price are market-level series |
+| Retail | fiscal receipts (CSV import) | synthetic in the demo; `radar_import_retail --real` for a real export |
+| USD rate | cbu.uz daily JSON | prices are cleaned of the exchange-rate effect before any screen runs |
+| Affiliations | registry pairs (common director, founder, address) | joins sellers into one group of persons (article 10) |
+
+The collector is polite: one request per page, a fixed allow-list of pages that robots.txt permits, a 5-minute minimum interval with back-off, and every raw page archived under `data/radar/raw/`.
+
+**Screens** (`ziyrak/market/screens.py`), each tied to articles of the Competition law:
+
+| Signal | What it sees | Articles |
+|---|---|---|
+| Parallel narx | at least 3 sellers raise prices by 5% or more in the same window, and they are 70% of active sellers or hold 65% of offered volume | 19, 29 |
+| Narx qotişi | prices converge and stop moving while costs move | 29 |
+| Hajmni uşlab qoliş | offered volume drops, nearly all of it still sells, the price rises | 19 |
+| Ustun mavqe narxi | a seller with a large share raises its price well above the market | 11, 18 |
+| Çakana narx asimmetriyasi | wholesale falls, retail in a region does not follow | 19, 11 |
+
+Affiliated sellers in a signal raise its score. Each signal carries an Uzbek explanation (a template, or LLM prose checked against the template's numbers) and goes to the inspector, who confirms or rejects it on the market page or on the desk. Article 32 (the investigation procedure) is the "next steps" section of the memo.
+
+**Commands**
+
+```bash
+cd backend
+python manage.py radar_seed --synthetic        # a synthetic world: 24 markets, 120 trading days, planted cases
+python manage.py radar_collect --loop --scan   # live collection from UZEX in trading hours, then a scan
+python manage.py radar_scan                    # run the screens again over stored data
+python manage.py radar_import_retail FILE.csv  # retail rows: at,mxik,seller_tin,seller_name,region,price,qty
+```
+
+Set `RADAR_DEMO=1` to enable the "Simulyatsiya" button (`POST /api/radar/simulate`): it injects an invented cartel into a market so the radar can be shown catching it. Injected rows are marked and removed with one click.
+
+**UI.** `/radar` lists every market by risk with live collector status. A market page has three views: "Grafiklar" (seller prices against the market index, offered against sold volume, wholesale against retail, with signal windows and the signal list), "Iş stoli" (the inspector's desk: market, law articles, signals, sellers and their affiliation strings) and "Hisobot" (a printable A4 report; the same memo as DOCX). A seller page shows the seller's price in each market and its own desk.
+
+**Benchmark.** `python scripts/radar_bench.py` runs the screens over 30 synthetic worlds with planted cases and innocent events (a seasonal rise, an exchange-rate jump) and writes `docs/radar-benchmark.md`. Current result: precision 1.0, recall 1.0, no signal on an innocent event, median detection delay 4.5 trading days. This measures the screens on a world we built, not on the real market.
+
+**Honest limits**
+
+- History starts when collection starts: UZEX publishes only live lots, and the weekly price digests have no year. A real back-test needs dated history the Committee can supply.
+- Deals do not name the seller, so volume-based screens work at market level.
+- A parallel rise can have lawful causes. The exchange-rate effect is removed; import costs, taxes and regulated prices are not, so a signal is a reason to look, not proof.
+- Retail data in the demo is synthetic; real fiscal data needs an agreement with the Tax Committee.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/radar/overview` | collector status, totals, every market with risk and sparkline |
+| GET | `/api/radar/markets/{code}` | days, seller prices and volumes, index, retail, USD, signals |
+| GET | `/api/radar/markets/{code}/affiliations` | affiliation pairs among the market's sellers |
+| GET | `/api/radar/markets/{code}/summary` | the report summary (confirmed signals, or a draft of pending ones) |
+| GET | `/api/radar/markets/{code}/memo.docx` | evidence memo |
+| GET | `/api/radar/sellers/{id}` | a seller's markets, signals and affiliates |
+| POST | `/api/radar/signals/{id}/review` | `{"decision": ..., "note": ""}` |
+| POST | `/api/radar/signals/{id}/laws` | replace the cited articles |
+| POST | `/api/radar/scan` | run the screens in the background |
+| GET | `/api/radar/stats` | signals by kind, market, severity, decision, and the benchmark |
+| POST/DELETE | `/api/radar/simulate` | demo only: inject or remove an invented cartel |
+
 ## API
 
 The REST API is under `/api/`; the interactive OpenAPI page is at `/api/docs/` and the schema at `/api/schema/`.
@@ -152,6 +217,8 @@ See `docs/roadmap.md` for the deployment plan.
 ## Qisqaça (özbekça)
 
 Ziyrak AI raqamli platformalarning ofertalari va şartnomalarini Özbekiston qonunlari bilan soliştiradi. Hujjat bandlarga ajratiladi, har bir band uçun mos qonun moddasi topiladi, AI adolatsiz bandlarni toifa, modda, jiddiylik va asos bilan belgilaydi. Tizim hujjatning yangi tahrirlarini kuzatadi va ustun mavqedagi platforma şartlar özgarişini 15 kun oldin eʼlon qilganini tekşiradi. Inspektor har bir topilmani tasdiqlaydi yoki rad etadi, tasdiqlanganlari körsatma loyihasiga (DOCX) kiradi. Tahlil "Taxta"da inspektorning iş stoli bor: ildiz hujjat, undan kolleksiya qonunlari, ulardan şu qonunga zid bandlar; kartalarni surib, iplarni uzib yoki yangi ip tortib, qarorni töğridan töğri taxtada qabul qiliş mumkin. Har bir kompaniyaning hujjatlari ham şunday grafda körinadi. Yakuniy qaror doim inspektorda.
+
+**Bozor radari** butun tovar birjasini kuzatadi: lotlar, bitimlar, çakana narxlar va dollar kursi. Parallel narx ösişi, narx qotişi, hajmni uşlab qoliş, ustun mavqe narxi va çakana narx asimmetriyasi topilsa, signal Raqobat töğrisidagi qonunning 10, 11, 18, 19, 29 va 32-moddalari bilan inspektorga çiqadi. Har bozorda grafiklar, iş stoli va çop etiladigan hisobot (PDF yoki DOCX) bor. Signal tekşiriş uçun asos, isbot emas.
 
 Işga tuşiriş: yuqoridagi "Quick start" bölimidagi buyruqlar. API kaliti bölmasa, tizim bepul kalit söz rejimida işlaydi.
 

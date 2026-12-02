@@ -44,3 +44,12 @@ export function llmLabel(name: string | undefined): { short: string; hint: strin
     hint: "API kaliti ulanmagan. Bandlar profil kalit sözlari böyiça belgilanadi; natija namunaviy.",
   };
 }
+
+/** Radar screen kinds; the same labels as ziyrak/market/screens.py KINDS. */
+export const SIGNAL_KIND_LABEL: Record<string, string> = {
+  parallel_price: "Parallel narx",
+  price_rigidity: "Narx qotişi",
+  supply_withholding: "Hajmni uşlab qoliş",
+  dominant_spike: "Ustun mavqe narxi",
+  pass_through: "Çakana narx asimmetriyasi",
+};

@@ -81,7 +81,7 @@ Qonun moddalari matni loyihada bor (`data/laws/competition.jsonl`) [tekşirildi]
 - **Propan backtesti zaif.** 2025-yil noyabr – 2026-yil yanvar uçun hozirça faqat haftalik, umumlaşgan maʼlumot bor (yuz.uz, kun.uz). Bundan "bozorda narx ösdi, hajm tuşdi" signalini körsatsa böladi, lekin **qaysi 12 sotuvçi kelişgani**ni körsatib bölmaydi. Buning uçun mentorlar yoki UZEXdan sotuvçilar kesimidagi data kerak.
 - **Sayt şartlari** [nomaʼlum]. `robots.txt` ruxsat beradi, lekin saytdan foydalaniş şartlarini öqimaganmiz.
 - **Sayt özgarişi.** Sahifa tuzilişi özgarsa, yiğuvçi buziladi. Xom nusxalarni saqlaş va test kerak.
-- **Kodirovka.** Rus tilidagi versiyasida matn buzilib çiqdi (ehtimol `cp1251`). Özbekça versiyasi töğri çiqdi.
+- **Kodirovka** [tekşirildi]. Rus tilidagi sahifada matn buzilmagan: UZEX kirill harflarini HTML-entity (`&#1089;` kabi) qilib beradi. Yiğuvçi ularni oddiy harfga qaytaradi, şuning uçun muammo yöq.
 
 ### 4.4. Sintetik data
 

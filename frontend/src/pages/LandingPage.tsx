@@ -7,6 +7,7 @@ import {
   GitCompareArrows,
   Globe,
   Languages,
+  Radar as RadarIcon,
   Scale,
   ScanSearch,
   Scissors,
@@ -264,6 +265,101 @@ function Why() {
             </Reveal>
           ))}
         </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- market radar */
+
+/** Decorative: six sellers' prices that drift apart, then rise together inside a signal window. */
+function RadarArt() {
+  const reduce = useReducedMotion();
+  const lines = [0, 1, 2, 3, 4, 5].map((k) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= 60; i++) {
+      const x = 10 + i * 6;
+      const wobble = Math.sin(i * 0.7 + k * 1.9) * 4 + Math.cos(i * 0.31 + k) * 3;
+      const rise = i < 34 ? 0 : i < 42 ? ((i - 34) / 8) * 70 : 70;
+      pts.push(`${i ? "L" : "M"}${x},${(190 - k * 9 + wobble - (k < 4 ? rise : rise * 0.25)).toFixed(1)}`);
+    }
+    return pts.join("");
+  });
+  const colors = ["#257de0", "#f47230", "#00b894", "#f2a600", "rgba(255,255,255,0.35)", "rgba(255,255,255,0.35)"];
+  return (
+    <svg viewBox="0 0 380 240" className="h-auto w-full" aria-hidden>
+      <rect x={10 + 34 * 6} y={20} width={8 * 6 + 12} height={200} fill="#ff6b5e" opacity={0.12} rx={6} />
+      <rect x={10 + 34 * 6} y={20} width={8 * 6 + 12} height={3} fill="#ff6b5e" opacity={0.8} rx={1.5} />
+      <text x={10 + 34 * 6 + 6} y={38} fontSize={11} fontWeight={600} fill="rgba(255,255,255,0.7)">
+        Parallel narx
+      </text>
+      {[60, 110, 160, 210].map((y) => (
+        <line key={y} x1={10} x2={370} y1={y} y2={y} stroke="rgba(255,255,255,0.08)" />
+      ))}
+      {lines.map((d, k) => (
+        <motion.path
+          key={k}
+          d={d}
+          fill="none"
+          stroke={colors[k]}
+          strokeWidth={k < 4 ? 2 : 1.25}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          initial={{ pathLength: reduce ? 1 : 0 }}
+          whileInView={{ pathLength: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 1.6, delay: k * 0.08, ease: [0.16, 1, 0.3, 1] }}
+        />
+      ))}
+    </svg>
+  );
+}
+
+function RadarSection() {
+  const facts: [string, string][] = [
+    ["Butun birja", "Har bir lot va bitim, nomaʼlum tovar ham avtomatik bozorga ajratiladi."],
+    ["5 ta ekran", "Parallel narx, narx qotişi, hajmni uşlab qoliş, ustun mavqe narxi, çakana asimmetriya."],
+    ["10, 11, 18, 19, 29, 32", "Har signal Raqobat töğrisidagi qonun moddasi bilan, dalillari va grafigi bilan."],
+  ];
+  return (
+    <section id="radar" className="relative isolate scroll-mt-16 overflow-hidden bg-night py-24 text-white sm:py-28">
+      <Aurora className="opacity-60" />
+      <NightFloor className="opacity-50" />
+      <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div>
+          <Reveal>
+            <p className="text-[14px] font-semibold text-saffron">Yangi: Bozor radari</p>
+            <h2 className="mt-2 max-w-[20ch] font-serif text-[clamp(30px,3.4vw,46px)] font-semibold leading-[1.1] tracking-[-0.015em]">
+              Kartel birjada iz qoldiradi. Radar uni har kuni qidiradi.
+            </h2>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <p className="mt-5 max-w-[58ch] text-[17px] leading-relaxed text-white/70">
+              Sotuvçilar narxni birga kötarsa, hajmni uşlab qolsa yoki ulgurji narx tuşganda çakana tuşmasa, radar signal beradi. Inspektor
+              grafikda dalilni köradi, iş stolida sotuvçilar va aloqador şaxslarni bağlaydi, hisobotni DOCX yoki PDF qilib oladi.
+            </p>
+          </Reveal>
+          <ul className="mt-8 grid gap-5 sm:grid-cols-3">
+            {facts.map(([title, text], i) => (
+              <Reveal as="li" key={title} delay={0.15 + i * 0.08}>
+                <p className="text-[17px] font-semibold text-white">{title}</p>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-white/60">{text}</p>
+              </Reveal>
+            ))}
+          </ul>
+          <Reveal delay={0.35}>
+            <Link
+              to="/radar"
+              className="btn-shine mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-gradient-to-r from-saffron to-saffron-deep px-6 text-[15px] font-semibold text-night"
+            >
+              <RadarIcon className="size-4" aria-hidden /> Radarni oçiş
+            </Link>
+          </Reveal>
+        </div>
+        <Reveal delay={0.1} className="rounded-[20px] bg-white/[0.04] p-6 ring-1 ring-white/10 backdrop-blur">
+          <RadarArt />
+          <p className="mt-3 text-[12.5px] text-white/50">Namuna: tört sotuvçi bir oyna içida narxni birga kötaradi, qolganlari kötarmaydi.</p>
+        </Reveal>
       </div>
     </section>
   );
@@ -635,6 +731,7 @@ export function LandingPage() {
       <Nav />
       <Hero />
       <Why />
+      <RadarSection />
       <Process />
       <Bento />
       <Taxonomy />
