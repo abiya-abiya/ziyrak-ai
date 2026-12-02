@@ -33,7 +33,7 @@ dev = ["pytest>=8", "pytest-django>=4.9"]
 include = ["ziyrak*"]
 
 [tool.setuptools.package-data]
-ziyrak = ["profiles/*.yaml"]
+ziyrak = ["profiles/*.yaml", "market/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "backend"]
