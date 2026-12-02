@@ -146,8 +146,6 @@ export function MarketPage() {
         signals.length ? `${signals.length} ta signal, ${pending} tasi kutilmoqda` : "signal yöq"
       }${detail.market.synthetic_share > 0 ? " · maʼlumot sintetik: namuna dunyo" : ""}`
     : undefined;
-  // the map is worth opening only when there is something to connect
-  const hasMap = signals.length > 0 || (affiliations.data?.length ?? 0) > 0;
   const back = (
     <Button variant="ghost" size="sm" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => setView({ tab: "charts" })} className="no-print mb-4">
       Grafiklar va signallarga qaytiş
@@ -164,11 +162,9 @@ export function MarketPage() {
           actions={
             detail && (
               <>
-                {hasMap && (
-                  <Button variant="outline" size="sm" icon={<Network className="size-4" aria-hidden />} onClick={() => setView({ tab: "desk" })}>
-                    Aloqalar xaritasi
-                  </Button>
-                )}
+                <Button variant="outline" size="sm" icon={<Network className="size-4" aria-hidden />} onClick={() => setView({ tab: "desk" })}>
+                  Aloqalar xaritasi
+                </Button>
                 <Button variant="outline" size="sm" icon={<FileText className="size-4" aria-hidden />} onClick={() => setView({ tab: "report" })}>
                   Hisobot
                 </Button>

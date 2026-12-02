@@ -31,8 +31,8 @@ createRoot(document.getElementById("root")!).render(
       <SelectionProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Navigate to="/radar" replace />} />
-            <Route path="/arxiv" element={<LandingPage />} />
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/arxiv" element={<Navigate to="/" replace />} />
             <Route
               element={
                 <Shell>

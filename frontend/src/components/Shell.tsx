@@ -99,7 +99,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <MeshBackdrop fixed />
         <header className="app-header sticky top-0 z-30 border-b border-rule bg-sheet/95 backdrop-blur supports-[backdrop-filter]:bg-sheet/85">
           <div className="mx-auto flex max-w-[1480px] items-center gap-4 px-4 sm:gap-8 sm:px-6">
-            <NavLink to="/radar" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, bozor radari">
+            <NavLink to="/" className="flex items-center gap-2.5 py-3" aria-label="Ziyrak AI, boş sahifa">
               <Logo className="size-9" />
               <span className="hidden text-[17px] font-semibold tracking-[-0.01em] sm:inline">Ziyrak AI</span>
             </NavLink>
@@ -129,7 +129,6 @@ export function Shell({ children }: { children: ReactNode }) {
                   <NavItem small to={docId ? `/ozgarishlar/${docId}` : "/ozgarishlar"}>Özgarişlar</NavItem>
                   <NavItem small to={versionId ? `/korsatma/${versionId}` : "/korsatma"}>Körsatma</NavItem>
                   <NavItem small end to="/arxiv/statistika">Statistika</NavItem>
-                  <NavItem small end to="/arxiv">Taqdimot</NavItem>
                 </nav>
                 <div className="ml-auto hidden shrink-0 sm:block">
                   <LlmPill />
