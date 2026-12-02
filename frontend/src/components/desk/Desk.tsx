@@ -69,7 +69,10 @@ function descendants(tree: TreeNode, id: string): string[] {
   return out;
 }
 
-const STRINGS: [string, string, boolean][] = [
+/** colour, meaning, dashed */
+export type LegendRow = [string, string, boolean];
+
+const STRINGS: LegendRow[] = [
   ["#22c55e", "Tasdiqlangan", false],
   ["#ef4444", "Rad etilgan", false],
   ["#ff6b5e", "Kutilmoqda: yuqori", false],
@@ -80,12 +83,12 @@ const STRINGS: [string, string, boolean][] = [
 ];
 
 /** What the colours mean and how to work the desk. */
-function HelpCard() {
+function HelpCard({ legend = STRINGS }: { legend?: LegendRow[] }) {
   return (
     <div className="absolute right-0 top-full z-10 mt-2 w-[300px] rounded-[14px] bg-night/95 p-4 text-[12.5px] leading-snug text-white/85 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)] ring-1 ring-white/15 backdrop-blur">
       <p className="mb-2 text-[11.5px] font-semibold text-white/55">Iplar</p>
       <ul className="space-y-1.5">
-        {STRINGS.map(([color, label, dashed]) => (
+        {legend.map(([color, label, dashed]) => (
           <li key={label} className="flex items-center gap-2.5">
             <i className="w-7 shrink-0" style={{ borderTop: `2px ${dashed ? "dashed" : "solid"} ${color}` }} aria-hidden />
             {label}
@@ -126,6 +129,8 @@ export interface DeskProps {
   onSelectNode?: (nodeId: string | null) => void;
   focusId?: string | null;
   busy?: Set<string>;
+  /** what the string colours mean on this board; the review desk's legend when unset */
+  legend?: LegendRow[];
   children?: ReactNode;
 }
 
@@ -253,7 +258,7 @@ function DeskInner(props: DeskProps) {
       names.set(
         n.id,
         n.type === "clause"
-          ? `${d.number ? `${d.number}-band` : "Band"}: ${d.category}`
+          ? `${d.kicker ?? (d.number ? `${d.number}-band` : "Band")}: ${d.category}`
           : n.type === "company"
             ? String(d.name)
             : n.type === "doc"
@@ -724,7 +729,7 @@ function DeskInner(props: DeskProps) {
                 {focusMode ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
                 {focusMode ? "Kiçraytiriş" : "Iş stoli"}
               </button>
-              {help && <HelpCard />}
+              {help && <HelpCard legend={props.legend} />}
             </div>
           </Panel>
           {linkFrom && (

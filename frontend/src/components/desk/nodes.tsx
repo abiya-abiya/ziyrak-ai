@@ -19,7 +19,9 @@ import {
   Scissors,
   Spline,
   StickyNote,
+  Store,
   Trash2,
+  UserRound,
   X,
 } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState } from "react";
@@ -226,9 +228,35 @@ function CollapseBadge({ id }: { id: string }) {
   );
 }
 
+/* ------------------------------------------------------------------ chips: small counters on a card */
+
+export type DeskChip = { label: string; tone: "plain" | "red" | "green" };
+
+const CHIP_LIGHT: Record<DeskChip["tone"], string> = {
+  plain: "bg-porcelain text-ink-soft",
+  red: "bg-carmine-50 text-carmine",
+  green: "bg-verdict-green-50 text-verdict-green",
+};
+const CHIP_DARK: Record<DeskChip["tone"], string> = {
+  plain: "bg-white/12",
+  red: "bg-[#ff6b5e]/25 text-[#ffc2bc]",
+  green: "bg-[#22c55e]/20 text-[#bff0d0]",
+};
+
 /* ------------------------------------------------------------------ document: a sheet of paper */
 
-export type DeskDocData = { company: string; title: string; subtitle?: string; unfair: number; confirmed: number; rejected: number };
+export type DeskDocData = {
+  company: string;
+  title: string;
+  subtitle?: string;
+  unfair: number;
+  confirmed: number;
+  rejected: number;
+  /** replaces the "Hujjat" header (a seller, a market) */
+  kicker?: string;
+  /** replace the three finding counters */
+  chips?: DeskChip[];
+};
 
 const FOLD = "polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%)";
 
@@ -251,27 +279,41 @@ export const DeskDoc = memo(function DeskDoc({ id, data, selected }: NodeProps<N
         >
           <Ports />
           <div className="flex items-center gap-2 bg-turquoise px-4 py-2 pr-10 text-[12px] font-semibold text-white">
-            <FileText className="size-3.5" aria-hidden /> {data.subtitle ?? "Hujjat"}
+            <FileText className="size-3.5" aria-hidden /> {data.kicker ?? data.subtitle ?? "Hujjat"}
           </div>
           <div className="px-4 pb-4 pt-3">
             <p className="text-[16px] font-semibold leading-snug">{data.company}</p>
             <p className="line-clamp-2 font-serif text-[12.5px] leading-snug text-ink-soft">{data.title}</p>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11.5px] font-semibold">
-              <span className="rounded-full bg-carmine-50 px-2 py-0.5 text-carmine">{data.unfair} band</span>
-              <span className="rounded-full bg-verdict-green-50 px-2 py-0.5 text-verdict-green">{data.confirmed} tasdiq</span>
-              <span className="rounded-full bg-verdict-red-50 px-2 py-0.5 text-verdict-red">{data.rejected} rad</span>
+              {data.chips ? (
+                data.chips.map((c) => (
+                  <span key={c.label} className={clsx("rounded-full px-2 py-0.5", CHIP_LIGHT[c.tone])}>
+                    {c.label}
+                  </span>
+                ))
+              ) : (
+                <>
+                  <span className="rounded-full bg-carmine-50 px-2 py-0.5 text-carmine">{data.unfair} band</span>
+                  <span className="rounded-full bg-verdict-green-50 px-2 py-0.5 text-verdict-green">{data.confirmed} tasdiq</span>
+                  <span className="rounded-full bg-verdict-red-50 px-2 py-0.5 text-verdict-red">{data.rejected} rad</span>
+                </>
+              )}
             </div>
           </div>
           <div className="desk-far-face gap-2 bg-white px-5" aria-hidden>
             <span className="flex items-center gap-2 text-[17px] font-semibold text-turquoise">
-              <FileText className="size-5" aria-hidden /> Hujjat
+              <FileText className="size-5" aria-hidden /> {data.kicker ?? "Hujjat"}
             </span>
             <span className="line-clamp-2 text-[27px] font-bold leading-[1.1]">{data.company}</span>
-            <span className="flex gap-2 text-[19px] font-bold">
-              <span className="text-carmine">{data.unfair} band</span>
-              <span className="text-verdict-green">{data.confirmed} ✓</span>
-              <span className="text-verdict-red">{data.rejected} ✗</span>
-            </span>
+            {data.chips ? (
+              <span className="text-[19px] font-bold text-carmine">{data.chips[0]?.label}</span>
+            ) : (
+              <span className="flex gap-2 text-[19px] font-bold">
+                <span className="text-carmine">{data.unfair} band</span>
+                <span className="text-verdict-green">{data.confirmed} ✓</span>
+                <span className="text-verdict-red">{data.rejected} ✗</span>
+              </span>
+            )}
           </div>
         </div>
         <span className="desk-fold" aria-hidden />
@@ -283,10 +325,22 @@ export const DeskDoc = memo(function DeskDoc({ id, data, selected }: NodeProps<N
 
 /* ------------------------------------------------------------------ company: a round seal */
 
-export type DeskCompanyData = { name: string; documents: number; unfair: number };
+export type DeskCompanyData = {
+  name: string;
+  documents: number;
+  unfair: number;
+  /** replaces "Kompaniya" (a market, a seller) */
+  kicker?: string;
+  icon?: "building" | "store" | "user";
+  /** replace the document and clause counters */
+  chips?: DeskChip[];
+};
+
+const SEAL_ICONS = { building: Building2, store: Store, user: UserRound };
 
 export const DeskCompany = memo(function DeskCompany({ id, data, selected }: NodeProps<Node<DeskCompanyData, "company">>) {
   const desk = useDesk();
+  const Icon = SEAL_ICONS[data.icon ?? "building"];
   return (
     <div className={clsx("group relative", desk.rootId === id && "desk-root")}>
       <Toolbar id={id}>
@@ -296,19 +350,29 @@ export const DeskCompany = memo(function DeskCompany({ id, data, selected }: Nod
         <Ports />
         <div className="relative px-9">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-saffron/15 ring-1 ring-saffron/45">
-            <Building2 className="size-6 text-saffron" aria-hidden />
+            <Icon className="size-6 text-saffron" aria-hidden />
           </span>
-          <p className="mt-2 text-[12px] font-semibold text-saffron">Kompaniya</p>
+          <p className="mt-2 text-[12px] font-semibold text-saffron">{data.kicker ?? "Kompaniya"}</p>
           <p className="mt-0.5 line-clamp-2 text-[22px] font-bold leading-tight">{data.name}</p>
-          <div className="mt-3 flex justify-center gap-1.5 text-[12px] font-semibold">
-            <span className="rounded-full bg-white/12 px-2.5 py-0.5">{data.documents} hujjat</span>
-            <span className="rounded-full bg-[#ff6b5e]/25 px-2.5 py-0.5 text-[#ffc2bc]">{data.unfair} band</span>
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-[12px] font-semibold">
+            {data.chips ? (
+              data.chips.map((c) => (
+                <span key={c.label} className={clsx("rounded-full px-2.5 py-0.5", CHIP_DARK[c.tone])}>
+                  {c.label}
+                </span>
+              ))
+            ) : (
+              <>
+                <span className="rounded-full bg-white/12 px-2.5 py-0.5">{data.documents} hujjat</span>
+                <span className="rounded-full bg-[#ff6b5e]/25 px-2.5 py-0.5 text-[#ffc2bc]">{data.unfair} band</span>
+              </>
+            )}
           </div>
         </div>
         <div className="desk-far-face items-center gap-1 bg-[#0f1f4d] px-8 text-center" aria-hidden>
-          <Building2 className="size-10 text-saffron" aria-hidden />
+          <Icon className="size-10 text-saffron" aria-hidden />
           <span className="line-clamp-3 text-[34px] font-bold leading-[1.05]">{data.name}</span>
-          <span className="text-[22px] font-semibold text-[#ffc2bc]">{data.unfair} band</span>
+          <span className="text-[22px] font-semibold text-[#ffc2bc]">{data.chips ? data.chips[data.chips.length - 1]?.label : `${data.unfair} band`}</span>
         </div>
       </div>
     </div>
@@ -317,10 +381,11 @@ export const DeskCompany = memo(function DeskCompany({ id, data, selected }: Nod
 
 /* ------------------------------------------------------------------ law (legal source) */
 
-export type DeskLawData = { title: string; subtitle?: string; count: number; clean?: boolean; articles?: string };
+export type DeskLawData = { title: string; subtitle?: string; count: number; clean?: boolean; articles?: string; countLabel?: string };
 
 export const DeskLaw = memo(function DeskLaw({ id, data, selected }: NodeProps<Node<DeskLawData, "law">>) {
   const desk = useDesk();
+  const unit = data.countLabel ?? "band";
   const collapsed = desk.collapsed.has(id);
   return (
     <div className={clsx("group relative w-[240px]", desk.rootId === id && "desk-root")}>
@@ -350,12 +415,12 @@ export const DeskLaw = memo(function DeskLaw({ id, data, selected }: NodeProps<N
         <Ports />
         <div className={clsx("desk-far-face gap-1.5 px-4", data.clean ? "bg-[#17213f]" : "bg-[#13245a]")} aria-hidden>
           <span className="line-clamp-2 text-[21px] font-bold leading-[1.12]">{data.title}</span>
-          <span className={clsx("text-[19px] font-semibold", data.count ? "text-[#ffb3ac]" : "text-white/55")}>{data.count ? `${data.count} band` : "toza"}</span>
+          <span className={clsx("text-[19px] font-semibold", data.count ? "text-[#ffb3ac]" : "text-white/55")}>{data.count ? `${data.count} ${unit}` : "toza"}</span>
         </div>
         <div className="flex items-center gap-2 text-[11.5px] text-white/60">
           <Scale className="size-3.5 text-saffron" aria-hidden /> Qonun
           <span className={clsx("ml-auto rounded-full px-2 font-semibold", data.count ? "bg-[#ff6b5e]/20 text-[#ffb3ac]" : "bg-white/10 text-white/60")}>
-            {data.count ? `${data.count} band` : "toza"}
+            {data.count ? `${data.count} ${unit}` : "toza"}
           </span>
         </div>
         <p className="mt-1.5 text-[13.5px] font-semibold leading-snug">{data.title}</p>
@@ -375,6 +440,10 @@ export type DeskClauseData = {
   category: string;
   decision: Decision;
   dim?: boolean;
+  /** replaces the "N-band" label (a signal's period) */
+  kicker?: string;
+  /** show the excerpt as plain prose, not as a quotation */
+  plain?: boolean;
 };
 
 export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeProps<Node<DeskClauseData, "clause">>) {
@@ -432,7 +501,7 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
             )}
           >
             {/* the corner badge carries the ✓ or ✗; no second mark here */}
-            {data.number ?? "Band"}
+            {data.kicker ?? data.number ?? "Band"}
           </span>
           <span className="line-clamp-2 text-[21px] font-semibold leading-[1.12]">{data.category}</span>
         </div>
@@ -445,13 +514,13 @@ export const DeskClause = memo(function DeskClause({ id, data, selected }: NodeP
         />
         <div className="p-3 pl-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
-            <span className="text-ink-faint">{data.number ? `${data.number}-band` : "Band"}</span>
+            <span className="text-ink-faint">{data.kicker ?? (data.number ? `${data.number}-band` : "Band")}</span>
             {data.decision === "pending" && data.severity && <span className={tone?.text}>{SEVERITY_LABEL[data.severity]}</span>}
             {data.decision === "confirmed" && <span className="rounded-full bg-verdict-green px-2 py-px text-[10.5px] text-white">Tasdiqlandi</span>}
             {data.decision === "rejected" && <span className="rounded-full bg-verdict-red px-2 py-px text-[10.5px] text-white">Rad etildi</span>}
           </div>
           <p className="mt-1 text-[13px] font-semibold leading-snug">{data.category}</p>
-          <p className="mt-1 line-clamp-3 font-serif text-[12px] leading-snug text-ink-soft">«{data.excerpt}»</p>
+          <p className="mt-1 line-clamp-3 font-serif text-[12px] leading-snug text-ink-soft">{data.plain ? data.excerpt : `«${data.excerpt}»`}</p>
         </div>
       </div>
       {data.decision !== "pending" && (

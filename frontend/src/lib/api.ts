@@ -10,6 +10,12 @@ import type {
   LegalSource,
   Meta,
   Profile,
+  RadarAffiliation,
+  RadarMarketDetail,
+  RadarOverview,
+  RadarSellerDetail,
+  RadarSignal,
+  RadarStats,
   Stats,
   Version,
 } from "./types";
@@ -35,6 +41,18 @@ export const urls = {
   source: (id: number) => `/api/sources/${id}`,
   collections: () => "/api/collections",
   collection: (id: number) => `/api/collections/${id}`,
+  radar: {
+    overview: () => "/api/radar/overview",
+    stats: () => "/api/radar/stats",
+    scan: () => "/api/radar/scan",
+    simulate: () => "/api/radar/simulate",
+    market: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}`,
+    affiliations: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}/affiliations`,
+    memo: (code: string) => `/api/radar/markets/${encodeURIComponent(code)}/memo.docx`,
+    seller: (id: number) => `/api/radar/sellers/${id}`,
+    review: (id: number) => `/api/radar/signals/${id}/review`,
+    laws: (id: number) => `/api/radar/signals/${id}/laws`,
+  },
 };
 
 export class ApiError extends Error {
@@ -110,4 +128,18 @@ export const api = {
   setLawRefs: (findingId: number, law_refs: string[]) =>
     request<Finding>(`/api/findings/${findingId}/laws`, postJson({ law_refs })),
   company: (name: string) => request<CompanyGraph>(`/api/companies/${encodeURIComponent(name)}`),
+  radar: {
+    overview: () => request<RadarOverview>(urls.radar.overview()),
+    stats: () => request<RadarStats>(urls.radar.stats()),
+    market: (code: string) => request<RadarMarketDetail>(urls.radar.market(code)),
+    affiliations: (code: string) => request<RadarAffiliation[]>(urls.radar.affiliations(code)),
+    seller: (id: number) => request<RadarSellerDetail>(urls.radar.seller(id)),
+    review: (id: number, decision: Decision, note = "") =>
+      request<RadarSignal>(urls.radar.review(id), postJson({ decision, note })),
+    setLawRefs: (id: number, law_refs: string[]) => request<RadarSignal>(urls.radar.laws(id), postJson({ law_refs })),
+    scan: () => request<{ started: boolean }>(urls.radar.scan(), { method: "POST" }),
+    simulate: (market: string, members = 4, jump = 0.14) =>
+      request<{ market: string; sellers: string[]; signals: number }>(urls.radar.simulate(), postJson({ market, members, jump })),
+    clearSimulation: () => request<{ removed: number }>(urls.radar.simulate(), { method: "DELETE" }),
+  },
 };
