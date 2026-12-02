@@ -31,6 +31,8 @@ def test_overview_sorted_by_risk(api):
         assert key in row
     assert r["live"]["demo"] is False
     assert r["groups"]["energy"] == "Yoqilği va energetika"
+    h = r["history"]
+    assert h["days"] > 0 and h["first_screen_days"] == 8 and h["all_screens_days"] == 41
 
 
 def test_market_detail_series_lengths_match_days(api):

@@ -12,6 +12,7 @@ import { LawCitation, Stamp } from "../review";
 import { Button, Spinner } from "../ui";
 import { PriceChart, RetailChart, VolumeChart } from "./MarketCharts";
 import { sortSignals } from "./SignalList";
+import { TodayPrices } from "./TodayPrices";
 
 function Fact({ label, value, tone }: { label: string; value: string | number; tone?: "carmine" | "turquoise" }) {
   return (
@@ -101,18 +102,24 @@ export function MarketReport({ detail, affiliations, period }: { detail: RadarMa
       </section>
 
       <section className="mt-8">
-        <H2 n={2}>Grafiklar</H2>
-        <div className="space-y-8">
+        <H2 n={2}>{detail.days.length < 2 ? "Narxlar" : "Grafiklar"}</H2>
+        {detail.days.length < 2 ? (
           <div className="print-avoid">
-            <PriceChart detail={detail} selected={focus} height={260} />
+            <TodayPrices detail={detail} />
           </div>
-          <div className="print-avoid">
-            <VolumeChart detail={detail} selected={focus} height={190} />
+        ) : (
+          <div className="space-y-8">
+            <div className="print-avoid">
+              <PriceChart detail={detail} selected={focus} height={260} />
+            </div>
+            <div className="print-avoid">
+              <VolumeChart detail={detail} selected={focus} height={190} />
+            </div>
+            <div className="print-avoid">
+              <RetailChart detail={detail} selected={focus} height={200} />
+            </div>
           </div>
-          <div className="print-avoid">
-            <RetailChart detail={detail} selected={focus} height={200} />
-          </div>
-        </div>
+        )}
       </section>
 
       <section className="print-break mt-10">

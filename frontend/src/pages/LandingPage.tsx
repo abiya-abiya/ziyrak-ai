@@ -84,7 +84,7 @@ function Nav() {
       )}
     >
       <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-8 px-5 sm:px-8">
-        <Link to="/" className="flex items-center gap-2.5 text-white" aria-label="Ziyrak AI">
+        <Link to="/radar" className="flex items-center gap-2.5 text-white" aria-label="Ziyrak AI, bozor radari">
           <Logo className="size-9" />
           <span className="text-[17px] font-semibold">Ziyrak AI</span>
         </Link>

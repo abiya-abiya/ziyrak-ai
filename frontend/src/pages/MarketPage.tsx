@@ -1,30 +1,26 @@
-/* One market: its charts with the signal list ("Grafiklar"), the inspector's desk of articles,
-   signals and sellers ("Iş stoli"), and the printable report ("Hisobot"). The tab and the selected
-   signal live in the URL, so a link opens the same view. */
+/* One market: its charts beside the signal list, where the inspector decides. The links map
+   (articles, signals, sellers) and the printable report open from the header as views of their own.
+   The view and the selected signal live in the URL, so a link opens the same view. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import clsx from "clsx";
-import { ChartLine, FileText, Network } from "lucide-react";
+import { ArrowLeft, FileText, Network } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Desk } from "../components/desk/Desk";
 import { RADAR_LEGEND, marketGraph } from "../components/desk/radarGraphs";
-import { PageHero } from "../components/PageHero";
+import { RadarHeader } from "../components/radar/RadarHeader";
+import { TodayPrices } from "../components/radar/TodayPrices";
 import { MarketReport } from "../components/radar/MarketReport";
 import { PriceChart, RetailChart, VolumeChart } from "../components/radar/MarketCharts";
 import { SignalList, sortSignals } from "../components/radar/SignalList";
-import { ErrorNote, Spinner } from "../components/ui";
+import { Button, ErrorNote, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { nextPending } from "../lib/review";
 import type { Decision, RadarMarketDetail, RadarSignal } from "../lib/types";
 
 type Tab = "charts" | "desk" | "report";
-const TABS: [Tab, string, typeof ChartLine][] = [
-  ["charts", "Grafiklar", ChartLine],
-  ["desk", "Iş stoli", Network],
-  ["report", "Hisobot", FileText],
-];
+const VIEWS: Tab[] = ["charts", "desk", "report"];
 
 const DECIDED: Record<Decision, string> = { confirmed: "Signal tasdiqlandi", rejected: "Signal rad etildi", pending: "Qaror bekor qilindi" };
 
@@ -38,8 +34,9 @@ export function MarketPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "charts") as Tab;
+  const tab = (VIEWS.find((k) => k === params.get("tab")) ?? "charts") as Tab;
   const market = useQuery({ queryKey: ["radar", "market", code], queryFn: () => api.radar.market(code) });
+  const overview = useQuery({ queryKey: ["radar", "overview"], queryFn: api.radar.overview });
   const affiliations = useQuery({ queryKey: ["radar", "affiliations", code], queryFn: () => api.radar.affiliations(code) });
   const [busy, setBusy] = useState<Set<string>>(new Set());
 
@@ -143,26 +140,45 @@ export function MarketPage() {
 
   const period = detail?.days.length ? `${formatDate(detail.days[0])} – ${formatDate(detail.days[detail.days.length - 1])}` : "";
   const pending = signals.filter((s) => s.decision === "pending").length;
+  const oneDay = (detail?.days.length ?? 0) < 2;
   const lead = detail
-    ? `${detail.days.length} savdo kuni (${period}), ${detail.sellers.length} sotuvçi. ${
-        signals.length ? `${signals.length} ta signal, ${pending} tasi inspektor qarorini kutmoqda.` : "Signal topilmagan."
-      }${detail.market.synthetic_share > 0 ? " Maʼlumot sintetik: namuna dunyo." : ""}`
+    ? `${detail.days.length === 1 ? `1 savdo kuni, ${formatDate(detail.days[0])}` : `${detail.days.length} savdo kuni, ${period}`} · ${detail.sellers.length} sotuvçi · ${
+        signals.length ? `${signals.length} ta signal, ${pending} tasi kutilmoqda` : "signal yöq"
+      }${detail.market.synthetic_share > 0 ? " · maʼlumot sintetik: namuna dunyo" : ""}`
     : undefined;
+  // the map is worth opening only when there is something to connect
+  const hasMap = signals.length > 0 || (affiliations.data?.length ?? 0) > 0;
+  const back = (
+    <Button variant="ghost" size="sm" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => setView({ tab: "charts" })} className="no-print mb-4">
+      Grafiklar va signallarga qaytiş
+    </Button>
+  );
 
   return (
     <>
-      <div className="no-print">
-        <PageHero
-          motif="chart"
-          kicker={
-            <Link to="/radar" className="hover:text-white">
-              Bozor radari
-            </Link>
-          }
+      {tab === "charts" || !detail ? (
+        <RadarHeader
+          back={{ to: "/radar", label: "Barça bozorlar" }}
           title={detail?.market.title ?? code}
           lead={lead}
+          actions={
+            detail && (
+              <>
+                {hasMap && (
+                  <Button variant="outline" size="sm" icon={<Network className="size-4" aria-hidden />} onClick={() => setView({ tab: "desk" })}>
+                    Aloqalar xaritasi
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" icon={<FileText className="size-4" aria-hidden />} onClick={() => setView({ tab: "report" })}>
+                  Hisobot
+                </Button>
+              </>
+            )
+          }
         />
-      </div>
+      ) : (
+        back
+      )}
       <ErrorNote error={market.error} />
       {market.isLoading && (
         <div className="grid place-items-center py-24">
@@ -171,36 +187,25 @@ export function MarketPage() {
       )}
       {detail && (
         <>
-          <div role="tablist" aria-label="Körinişi" className="mb-6 inline-flex w-fit rounded-full bg-sheet p-1 ring-1 ring-rule">
-            {TABS.map(([k, label, Icon]) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setView({ tab: k })}
-                className={clsx(
-                  "inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-medium transition-colors",
-                  tab === k ? "grad-tile text-white shadow-sm" : "text-ink-soft hover:text-ink",
-                )}
-              >
-                <Icon className="size-4" aria-hidden /> {label}
-              </button>
-            ))}
-          </div>
-
           {tab === "charts" && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
               <div className="flex min-w-0 flex-col gap-6">
-                <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
-                  <PriceChart detail={detail} selected={selected} onSelect={select} />
-                </section>
-                <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
-                  <VolumeChart detail={detail} selected={selected} />
-                </section>
-                {Object.keys(detail.retail).length > 0 && (
-                  <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
-                    <RetailChart detail={detail} selected={selected} />
-                  </section>
+                {oneDay ? (
+                  <TodayPrices detail={detail} />
+                ) : (
+                  <>
+                    <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
+                      <PriceChart detail={detail} selected={selected} onSelect={select} />
+                    </section>
+                    <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
+                      <VolumeChart detail={detail} selected={selected} />
+                    </section>
+                    {Object.keys(detail.retail).length > 0 && (
+                      <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
+                        <RetailChart detail={detail} selected={selected} />
+                      </section>
+                    )}
+                  </>
                 )}
                 {!detail.factor_ok && (
                   <p className="text-[13px] text-amber">Dollar kursi olinmadi: ekranlar narxni kurs taʼsiridan tozalamay işladi.</p>
@@ -213,6 +218,8 @@ export function MarketPage() {
                   onSelect={select}
                   onDecide={(id, decision) => review.mutate({ id, decision })}
                   busyId={review.isPending ? (review.variables?.id ?? null) : null}
+                  need={overview.data?.history.first_screen_days}
+                  have={detail.days.length}
                 />
               </div>
             </div>
@@ -220,6 +227,7 @@ export function MarketPage() {
 
           {tab === "desk" && desk && (
             <Desk
+              simple
               tone="teal"
               storageKey={`ziyrak.desk.market.${code}`}
               rootId="market"

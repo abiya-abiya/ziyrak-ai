@@ -17,7 +17,7 @@ KEEP = {
     "Benchmark", "benchmark", "bench", "Claude", "Haiku", "Sonnet", "Ziyrak", "Search", "search",
     "precision", "recall", "Fair", "Tech", "DOCX", "PDF", "HTML", "TXT", "lex", "uz",
     "radar_bench",  # the benchmark script's file name
-    "mesh",  # CSS class names of the page backdrop
+    "mesh", "shrink",  # CSS class names (page backdrop, flex shrink)
 }
 BAD_CHARS = re.compile(r"[čšţ‘’`]")  # not part of the 2026 alphabet; ʼ (U+02BC) is the tutuq
 JSX_TEXT = re.compile(r">([^<>{}]*[A-Za-zÖöĞğŞşÇç][^<>{}]*)<")

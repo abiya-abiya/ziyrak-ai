@@ -1,8 +1,8 @@
-/* Market radar overview: live collector status, four headline numbers and every market the radar
-   watches, riskiest first. A row opens the market's charts, desk and report. */
+/* Market radar overview: what needs the inspector's attention first, then every market the radar
+   watches. A market opens its charts and signals. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowDownRight, ArrowUpRight, FlaskConical, Radar, RefreshCw, Search, Siren, Store, Trash2 } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, FlaskConical, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -10,14 +10,12 @@ import { toast } from "sonner";
 import { RiskMeter } from "../components/charts/RiskMeter";
 import { Sparkline } from "../components/charts/Sparkline";
 import { compact, signedPct } from "../components/charts/scale";
-import { AnimatedNumber, ProgressRing } from "../components/fx";
 import { DialogShell } from "../components/LibraryDialogs";
-import { PageHero } from "../components/PageHero";
+import { RadarHeader } from "../components/radar/RadarHeader";
 import { Button, EmptyState, ErrorNote, Field, Input, Select, Spinner } from "../components/ui";
-import { Kpi } from "../components/widgets";
 import { api } from "../lib/api";
 import { formatDateTime } from "../lib/format";
-import type { RadarLive, RadarMarketRow } from "../lib/types";
+import type { RadarLive, RadarMarketRow, RadarOverview } from "../lib/types";
 
 const PAGE = 40;
 const FRESH_MS = 15 * 60_000;
@@ -44,9 +42,8 @@ export function LivePill({ live }: { live: RadarLive | undefined }) {
   const failing = !!live.last_error && (!live.last_ok_at || (live.last_error_at ?? "") > live.last_ok_at);
   // the last run read one page and not the other (UZEX answers each page on its own)
   const partial = !!live.last_error && live.last_error_at === live.last_ok_at;
-  const page = live.last_error.startsWith("deals") ? "bitimlar" : live.last_error.startsWith("lots") ? "lotlar" : "bir";
   const text = ok
-    ? `Jonli: soat ${hhmm(live.last_ok_at!)}${partial ? ` · ${page} sahifasi: ${errorHint(live.last_error)}` : ""}`
+    ? `Jonli · soat ${hhmm(live.last_ok_at!)}`
     : failing
       ? `Birjadan yiğiş töxtagan: ${errorHint(live.last_error)}${live.last_error_at ? `, soat ${hhmm(live.last_error_at)}` : ""}`
       : live.last_ok_at
@@ -55,14 +52,14 @@ export function LivePill({ live }: { live: RadarLive | undefined }) {
   return (
     <span
       className={clsx(
-        "inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-medium ring-1",
-        ok ? "bg-turquoise/15 text-[#7fe3da] ring-turquoise/40" : "bg-saffron/10 text-saffron ring-saffron/35",
+        "inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-semibold ring-1",
+        ok ? "bg-turquoise/10 text-turquoise ring-turquoise/30" : "bg-amber-50 text-amber ring-amber/30",
       )}
       title={failing || partial ? live.last_error : undefined}
     >
       <span className="relative grid size-2 place-items-center" aria-hidden>
-        {ok && <span className="absolute inline-flex size-full animate-ping rounded-full bg-glow-turquoise opacity-70" />}
-        <span className={clsx("relative size-2 rounded-full", ok ? "bg-glow-turquoise" : "bg-saffron")} />
+        {ok && <span className="absolute inline-flex size-full animate-ping rounded-full bg-turquoise opacity-50" />}
+        <span className={clsx("relative size-2 rounded-full", ok ? "bg-turquoise" : "bg-amber-bar")} />
       </span>
       <span className="truncate">{text}</span>
     </span>
@@ -70,11 +67,11 @@ export function LivePill({ live }: { live: RadarLive | undefined }) {
 }
 
 function Change({ v }: { v: number | null }) {
-  if (v === null || v === undefined) return <span className="text-ink-faint">—</span>;
+  if (v === null || v === undefined) return null;
   const up = v > 0.005;
   const down = v < -0.005;
   return (
-    <span className={clsx("inline-flex items-center gap-0.5 font-semibold tnum", up ? "text-carmine" : down ? "text-turquoise" : "text-ink-soft")}>
+    <span className={clsx("inline-flex items-center gap-0.5 text-[13px] font-semibold tnum", up ? "text-carmine" : down ? "text-turquoise" : "text-ink-soft")}>
       {up && <ArrowUpRight className="size-3.5" aria-hidden />}
       {down && <ArrowDownRight className="size-3.5" aria-hidden />}
       {signedPct(v)}
@@ -82,31 +79,85 @@ function Change({ v }: { v: number | null }) {
   );
 }
 
-function Badge({ children, tone = "plain" }: { children: string; tone?: "plain" | "amber" | "turquoise" }) {
+const trendOf = (v: number | null) => (v === null || Math.abs(v) <= 0.005 ? "flat" : v > 0 ? "up" : "down");
+const points = (spark: (number | null)[]) => spark.filter((x) => x !== null).length;
+const marketLink = (code: string) => `/radar/bozor/${encodeURIComponent(code)}`;
+
+/** Markets with open signals, riskiest first: the inspector's work for today. */
+function Attention({ data, onSimulate }: { data: RadarOverview; onSimulate: () => void }) {
+  const hot = data.markets.filter((m) => m.signals_open > 0).sort((a, b) => b.risk - a.risk);
+  if (hot.length)
+    return (
+      <section aria-labelledby="attention" className="mb-8">
+        <h2 id="attention" className="mb-3 text-[16px] font-semibold">
+          Diqqat talab qiladi <span className="font-normal text-ink-faint">· {hot.length} ta bozor</span>
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {hot.map((m) => (
+            <li key={m.code}>
+              <Link
+                to={marketLink(m.code)}
+                className="group flex h-full flex-col gap-3 rounded-[var(--radius-panel)] border border-carmine/25 bg-sheet p-4 transition-shadow hover:shadow-[0_14px_34px_-24px_rgb(22_33_59/0.6)]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold text-ink group-hover:text-cobalt">{m.title}</p>
+                    <p className="text-[12.5px] text-ink-faint">{data.groups[m.group] ?? m.group}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-carmine px-2.5 py-0.5 text-[12.5px] font-semibold text-white tnum">{m.signals_open} signal</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <RiskMeter value={m.risk} />
+                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-cobalt">
+                    Körib çiqiş <ArrowRight className="size-3.5" aria-hidden />
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+
+  const h = data.history;
+  const collecting = h && h.days < h.first_screen_days;
   return (
-    <span
-      className={clsx(
-        "rounded-full px-1.5 py-px text-[11px] font-semibold",
-        tone === "amber" ? "bg-amber-50 text-amber" : tone === "turquoise" ? "bg-turquoise/10 text-turquoise" : "bg-porcelain text-ink-soft",
+    <section className="mb-8 flex flex-col gap-4 rounded-[var(--radius-panel)] border border-rule bg-sheet p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-turquoise" aria-hidden />
+        <div>
+          <p className="text-[15px] font-semibold text-ink">{collecting ? "Hozirça signal yöq: tarix yiğilmoqda" : "Oçiq signal yöq"}</p>
+          <p className="mt-0.5 max-w-[70ch] text-[13.5px] leading-relaxed text-ink-soft">
+            {collecting
+              ? `Narx kelişuvini körish uçun bir neça kunlik narx kerak. ${h.days} savdo kuni yiğildi: birinçi tekşiriş (parallel narx) ${h.first_screen_days} kundan, barça tekşirişlar ${h.all_screens_days} kundan keyin işlaydi.`
+              : `${data.totals.markets} ta bozor tekşirildi, shubhali holat topilmadi.`}
+          </p>
+          {collecting && (
+            <div className="mt-2.5 h-1.5 w-full max-w-[320px] overflow-hidden rounded-full bg-porcelain" role="progressbar" aria-valuemin={0} aria-valuemax={h.first_screen_days} aria-valuenow={h.days} aria-label="Yiğilgan tarix">
+              <div className="h-full rounded-full bg-turquoise" style={{ width: `${Math.min(100, (h.days / h.first_screen_days) * 100)}%` }} />
+            </div>
+          )}
+        </div>
+      </div>
+      {data.live.demo && (
+        <Button variant="outline" size="sm" icon={<FlaskConical className="size-4" aria-hidden />} onClick={onSimulate} className="shrink-0">
+          Kartelni simulyatsiya qiliş
+        </Button>
       )}
-    >
-      {children}
-    </span>
+    </section>
   );
 }
 
-const trendOf = (v: number | null) => (v === null || Math.abs(v) <= 0.005 ? "flat" : v > 0 ? "up" : "down");
-
 function MarketRow({ m, group }: { m: RadarMarketRow; group: string }) {
   const navigate = useNavigate();
-  const to = `/radar/bozor/${encodeURIComponent(m.code)}`;
-  const trend = trendOf(m.change_30d);
+  const to = marketLink(m.code);
+  const enough = points(m.spark) > 1;
   return (
     <tr
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest("a")) navigate(to);
       }}
-      className={clsx("group cursor-pointer border-t border-rule/80 transition-colors hover:bg-porcelain/60", m.signals_open > 0 && "bg-carmine-50/30")}
+      className="group cursor-pointer border-t border-rule/80 transition-colors hover:bg-porcelain/60"
     >
       <td className="py-3 pl-5 pr-3">
         <Link to={to} className="font-semibold text-ink outline-none group-hover:text-cobalt focus-visible:underline">
@@ -114,37 +165,32 @@ function MarketRow({ m, group }: { m: RadarMarketRow; group: string }) {
         </Link>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-faint">
           {group}
-          {m.synthetic_share > 0 && <Badge tone="amber">{m.synthetic_share >= 0.999 ? "Sintetik" : `Sintetik ${Math.round(m.synthetic_share * 100)}%`}</Badge>}
-          {m.retail && <Badge tone="turquoise">Çakana</Badge>}
-          {m.auto && <Badge>Avto</Badge>}
+          {m.synthetic_share > 0 && (
+            <span className="rounded-full bg-amber-50 px-1.5 py-px text-[11px] font-semibold text-amber">Sintetik</span>
+          )}
         </div>
       </td>
       <td className="px-3 py-3 text-right tnum">
-        {m.last_price === null ? (
-          <span className="text-ink-faint">—</span>
-        ) : (
+        {m.last_price !== null && (
           <>
             <span className="font-semibold text-ink">{compact(m.last_price)}</span>
             <span className="block text-[11.5px] text-ink-faint">söm{m.unit ? ` / ${m.unit}` : ""}</span>
           </>
         )}
       </td>
-      <td className="hidden px-3 py-3 md:table-cell">
-        <Sparkline values={m.spark} tone={trend} />
-      </td>
-      <td className="px-3 py-3 text-right text-[13.5px]">
-        <Change v={m.change_30d} />
-      </td>
-      <td className="px-3 py-3">
-        <RiskMeter value={m.risk} />
+      <td className="hidden px-3 py-3 sm:table-cell">
+        {enough ? (
+          <div className="flex items-center gap-3">
+            <Sparkline values={m.spark} tone={trendOf(m.change_30d)} />
+            <Change v={m.change_30d} />
+          </div>
+        ) : (
+          <span className="text-[12.5px] text-ink-faint">tarix yiğilmoqda</span>
+        )}
       </td>
       <td className="py-3 pl-3 pr-5 text-right">
-        {m.signals_open ? (
-          <span className="inline-flex min-w-7 items-center justify-center gap-1 rounded-full bg-carmine px-2 py-0.5 text-[12px] font-semibold text-white tnum">
-            {m.signals_open}
-          </span>
-        ) : (
-          <span className="text-[12.5px] text-ink-faint">yöq</span>
+        {m.signals_open > 0 && (
+          <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-carmine px-2 py-0.5 text-[12px] font-semibold text-white tnum">{m.signals_open}</span>
         )}
       </td>
     </tr>
@@ -226,7 +272,6 @@ export function RadarPage() {
   const overview = useQuery({ queryKey: ["radar", "overview"], queryFn: api.radar.overview, refetchInterval: 30_000 });
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
-  const [onlySignals, setOnlySignals] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [simOpen, setSimOpen] = useState(false);
 
@@ -245,46 +290,40 @@ export function RadarPage() {
   const presentGroups = useMemo(() => [...new Set(markets.map((m) => m.group))].sort((a, b) => (groups[a] ?? a).localeCompare(groups[b] ?? b)), [markets, groups]);
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return markets.filter((m) => (!q || m.title.toLowerCase().includes(q) || m.code.includes(q)) && (!group || m.group === group) && (!onlySignals || m.signals_open > 0));
-  }, [markets, query, group, onlySignals]);
-
+    return markets
+      .filter((m) => (!q || m.title.toLowerCase().includes(q) || m.code.includes(q)) && (!group || m.group === group))
+      .sort((a, b) => b.signals_open - a.signals_open || b.risk - a.risk || a.title.localeCompare(b.title));
+  }, [markets, query, group]);
   const t = data?.totals;
-  const decided = t?.reviewed ?? 0;
-  const all = decided + (t?.signals_open ?? 0);
-  const synthetic = markets.some((m) => m.synthetic_share > 0);
 
   return (
     <>
-      <PageHero
-        motif="chart"
-        scene="network"
-        kicker="Bozor radari"
-        title="Butun bozor, jonli kuzatuv"
-        lead="Birja lotlari va bitimlari, çakana narxlar: har kuni barça bozorlar tekşiriladi. Parallel narx, narx qotişi, hajmni uşlab qoliş va ustun mavqe belgilari Raqobat töğrisidagi qonunning moddalari bilan körsatiladi."
+      <RadarHeader
+        title="Bozor radari"
+        lead="Tovar birjasidagi barça bozorlar avtomatik tekşiriladi. Til biriktiriş yoki ustun mavqe belgisi topilsa, u şu yerda Raqobat töğrisidagi qonun moddasi bilan çiqadi."
+        meta={
+          data && (
+            <>
+              <LivePill live={data.live} />
+              <span className="text-[13px] text-ink-soft tnum">
+                {t?.markets} bozor · {t?.sellers} sotuvçi · bugun {t?.lots_today} lot
+              </span>
+            </>
+          )
+        }
         actions={
           <>
-            <button
-              onClick={() => scan.mutate()}
-              disabled={scan.isPending}
-              className="btn-shine inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-saffron to-saffron-deep px-5 text-[14px] font-semibold text-night disabled:opacity-60"
-            >
-              <RefreshCw className={clsx("size-4", scan.isPending && "animate-spin")} aria-hidden /> Qayta tekşiriş
-            </button>
             {data?.live.demo && (
-              <button
-                onClick={() => setSimOpen(true)}
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-white/25 px-4 text-[14px] font-medium text-white transition-colors hover:bg-white/10"
-              >
-                <FlaskConical className="size-4" aria-hidden /> Simulyatsiya
-              </button>
+              <Button variant="ghost" size="sm" icon={<FlaskConical className="size-4" aria-hidden />} onClick={() => setSimOpen(true)}>
+                Simulyatsiya
+              </Button>
             )}
+            <Button variant="outline" size="sm" loading={scan.isPending} icon={<RefreshCw className="size-4" aria-hidden />} onClick={() => scan.mutate()}>
+              Qayta tekşiriş
+            </Button>
           </>
         }
-      >
-        <div className="mt-4">
-          <LivePill live={data?.live} />
-        </div>
-      </PageHero>
+      />
 
       <ErrorNote error={overview.error} />
       {overview.isLoading && (
@@ -293,51 +332,29 @@ export function RadarPage() {
         </div>
       )}
 
-      {data && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi icon={<Store className="size-4" aria-hidden />} label="Kuzatuvdagi bozorlar" foot={`${t?.sellers ?? 0} ta sotuvçi`}>
-            <AnimatedNumber value={t?.markets ?? 0} className="text-[34px] font-semibold leading-none" />
-          </Kpi>
-          <Kpi icon={<Radar className="size-4" aria-hidden />} label="Bugungi lotlar" delay={0.05} foot={data.live.last_ok_at ? `Oxirgi yiğiş: ${formatDateTime(data.live.last_ok_at)}` : "Birjadan jonli yiğiş hali bölmagan"}>
-            <AnimatedNumber value={t?.lots_today ?? 0} className="text-[34px] font-semibold leading-none" />
-          </Kpi>
-          <Kpi icon={<Siren className="size-4" aria-hidden />} label="Oçiq signallar" delay={0.1} foot="Inspektor qarorini kutmoqda">
-            <AnimatedNumber value={t?.signals_open ?? 0} className={clsx("text-[34px] font-semibold leading-none", t?.signals_open ? "text-carmine" : "text-turquoise")} />
-          </Kpi>
-          <Kpi icon={<Radar className="size-4" aria-hidden />} label="Inspektor körib çiqqan" delay={0.15}>
-            <div className="flex items-center gap-4">
-              <ProgressRing value={decided} max={all} size={58} stroke={7} className="text-cobalt">
-                <span className="text-[13px] font-semibold">{all ? Math.round((decided / all) * 100) : 0}%</span>
-              </ProgressRing>
-              <p className="text-[13px] leading-snug text-ink-soft">
-                <span className="font-semibold text-ink">{decided}</span> ta qaror,
-                <br />
-                <span className="font-semibold text-ink">{t?.signals_open ?? 0}</span> ta kutilmoqda
-              </p>
-            </div>
-          </Kpi>
-        </div>
-      )}
-
       {data && !markets.length && (
         <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet">
-          <EmptyState icon={<Radar className="size-7" />} title="Hali bozor maʼlumoti yöq">
+          <EmptyState title="Hali bozor maʼlumoti yöq">
             <p>
-              Namuna dunyo uçun <code className="rounded bg-porcelain px-1.5 py-0.5 text-[13px]">python manage.py radar_seed --synthetic</code>, birjadan jonli yiğiş uçun{" "}
-              <code className="rounded bg-porcelain px-1.5 py-0.5 text-[13px]">python manage.py radar_collect --loop --scan</code> buyruğini işga tuşiring.
+              Birjadan jonli yiğiş uçun <code className="rounded bg-porcelain px-1.5 py-0.5 text-[13px]">python manage.py radar_collect --loop --scan</code> buyruğini işga tuşiring.
             </p>
           </EmptyState>
         </section>
       )}
 
+      {data && !!markets.length && <Attention data={data} onSimulate={() => setSimOpen(true)} />}
+
       {!!markets.length && (
-        <section className="overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet shadow-[0_18px_40px_-34px_rgb(22_33_59/0.45)]">
-          <div className="flex flex-wrap items-center gap-3 border-b border-rule px-5 py-4">
-            <div className="relative w-full max-w-xs">
+        <section aria-labelledby="all-markets" className="overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet">
+          <div className="flex flex-wrap items-center gap-3 border-b border-rule px-5 py-3.5">
+            <h2 id="all-markets" className="mr-auto text-[16px] font-semibold">
+              Barça bozorlar <span className="font-normal text-ink-faint tnum">· {rows.length}</span>
+            </h2>
+            <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint" aria-hidden />
-              <Input value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} placeholder="Tovar yoki bozor nomi" className="pl-9" aria-label="Bozorlarni qidiriş" />
+              <Input value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} placeholder="Qidiriş" className="pl-9" aria-label="Bozorlarni qidiriş" />
             </div>
-            <Select value={group} onChange={(e) => (setGroup(e.target.value), setShown(PAGE))} aria-label="Tovar guruhi" className="w-auto min-w-[200px]">
+            <Select value={group} onChange={(e) => (setGroup(e.target.value), setShown(PAGE))} aria-label="Tovar guruhi" className="w-full sm:w-auto sm:min-w-[190px]">
               <option value="">Barça guruhlar</option>
               {presentGroups.map((g) => (
                 <option key={g} value={g}>
@@ -345,40 +362,22 @@ export function RadarPage() {
                 </option>
               ))}
             </Select>
-            <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[13.5px] text-ink-soft">
-              <input type="checkbox" checked={onlySignals} onChange={(e) => (setOnlySignals(e.target.checked), setShown(PAGE))} className="size-4 accent-carmine" />
-              Faqat signallisi
-            </label>
-            <span className="ml-auto text-[13px] text-ink-faint tnum">
-              {rows.length} / {markets.length} bozor
-            </span>
           </div>
-          {synthetic && (
-            <p className="border-b border-amber/20 bg-amber-50/70 px-5 py-2 text-[12.5px] text-amber">
-              «Sintetik» belgili bozorlarda maʼlumot öylab topilgan namuna dunyodan: körgazma va sinov uçun, haqiqiy sotuvçilar haqida emas.
-            </p>
-          )}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-[14px]">
+            <table className="w-full border-collapse text-[14px]">
               <thead>
-                <tr className="text-left text-[12px] font-semibold text-ink-faint">
+                <tr className="text-left text-[12px] text-ink-faint">
                   <th scope="col" className="py-2.5 pl-5 pr-3 font-semibold">
                     Bozor
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                    Oxirgi narx
+                    Narx
                   </th>
-                  <th scope="col" className="hidden px-3 py-2.5 font-semibold md:table-cell">
-                    30 kun
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                    Özgariş
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">
-                    Xavf
+                  <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">
+                    30 kunlik yönaliş
                   </th>
                   <th scope="col" className="py-2.5 pl-3 pr-5 text-right font-semibold">
-                    Signallar
+                    Signal
                   </th>
                 </tr>
               </thead>

@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { AnimatedNumber } from "../components/fx";
 import { BarList } from "../components/charts/BarList";
 import { PageHero } from "../components/PageHero";
+import { RadarHeader } from "../components/radar/RadarHeader";
 import { EmptyState, ErrorNote, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 import { formatDate, percent } from "../lib/format";
@@ -263,11 +264,24 @@ function RadarBench({ bench }: { bench: NonNullable<RadarStats["benchmark"]> }) 
   );
 }
 
-function RadarSection() {
+/** Radar statistics: what the screens found and what the inspector decided, then the benchmark. */
+export function StatsPage() {
   const stats = useQuery({ queryKey: ["radar", "stats"], queryFn: api.radar.stats });
   const overview = useQuery({ queryKey: ["radar", "overview"], queryFn: api.radar.overview });
   const r = stats.data;
-  if (!r) return stats.error ? <ErrorNote error={stats.error} /> : null;
+  const header = (
+    <RadarHeader
+      title="Statistika"
+      lead="Radar topgan signallar, inspektor qarorlari va radarning öz sintetik dunyomizdagi aniqligi."
+    />
+  );
+  if (!r)
+    return (
+      <>
+        {header}
+        {stats.error ? <ErrorNote error={stats.error} /> : <Spinner className="size-5" />}
+      </>
+    );
   const titles = new Map((overview.data?.markets ?? []).map((m) => [m.code, m.title]));
   const total = Object.values(r.by_kind).reduce((a, b) => a + b, 0);
   const kinds = Object.entries(r.by_kind)
@@ -278,16 +292,18 @@ function RadarSection() {
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
   return (
-    <section className="mt-12">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-[26px] font-semibold leading-tight">Bozor radari</h2>
-          <p className="mt-1 text-[14.5px] text-ink-soft">Barça bozorlardagi til biriktiriş va ustun mavqe signallari, {total} ta.</p>
-        </div>
-        <Link to="/radar" className="text-[14px] font-medium text-cobalt hover:underline">
-          Radarni oçiş →
-        </Link>
-      </div>
+    <Tooltip.Provider>
+      {header}
+      {total === 0 ? (
+        <section className="rounded-[var(--radius-panel)] border border-rule bg-sheet">
+          <EmptyState title="Hali signal yöq">
+            Signallar paydo bölgaç bu yerda ularning turlari, bozorlari va inspektor qarorlari körinadi.{" "}
+            <Link to="/radar" className="font-medium text-cobalt hover:underline">
+              Radarga qaytiş
+            </Link>
+          </EmptyState>
+        </section>
+      ) : (
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Belgi turlari böyiça" note="Signallar soni">
           <BarList rows={kinds} total={total} />
@@ -302,8 +318,9 @@ function RadarSection() {
           <Decisions data={r.by_decision} />
         </Panel>
       </div>
+      )}
       <Panel
-        title="Radar: benchmark"
+        title="Radar aniqligi (benchmark)"
         note={
           r.benchmark
             ? `Öz sintetik dunyomizda ${r.benchmark.seeds[1] - r.benchmark.seeds[0] + 1} ta uriniş: har birida kartel, narx qotişi, ustun mavqe va çakana asimmetriya ekilgan, yonida begunoh hodisalar (mavsumiy ösiş, kurs sakraşi). Bu real bozor natijasi emas. Qayta işga tuşiriş: python scripts/radar_bench.py`
@@ -319,11 +336,12 @@ function RadarSection() {
           </EmptyState>
         )}
       </Panel>
-    </section>
+    </Tooltip.Provider>
   );
 }
 
-export function StatsPage() {
+/** The archived document-analysis module's statistics. */
+export function ArchiveStatsPage() {
   const stats = useQuery({ queryKey: ["stats"], queryFn: api.stats });
   if (stats.isLoading) {
     return (
@@ -395,7 +413,6 @@ export function StatsPage() {
           </EmptyState>
         )}
       </Panel>
-      <RadarSection />
     </Tooltip.Provider>
   );
 }

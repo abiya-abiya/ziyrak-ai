@@ -209,6 +209,8 @@ export interface RadarOverview {
   markets: RadarMarketRow[];
   /** group code -> Uzbek title */
   groups: Record<string, string>;
+  /** trading days collected, and how many the first and all screens need */
+  history: { days: number; first_screen_days: number; all_screens_days: number };
 }
 
 export interface RadarSignal {

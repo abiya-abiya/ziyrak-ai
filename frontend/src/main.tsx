@@ -19,7 +19,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { MarketPage } from "./pages/MarketPage";
 import { RadarPage } from "./pages/RadarPage";
 import { SellerPage } from "./pages/SellerPage";
-import { StatsPage } from "./pages/StatsPage";
+import { ArchiveStatsPage, StatsPage } from "./pages/StatsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, retry: 1, refetchOnWindowFocus: false } },
@@ -31,7 +31,8 @@ createRoot(document.getElementById("root")!).render(
       <SelectionProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<Navigate to="/radar" replace />} />
+            <Route path="/arxiv" element={<LandingPage />} />
             <Route
               element={
                 <Shell>
@@ -52,6 +53,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/korsatma" element={<DirectivePage />} />
               <Route path="/korsatma/:versionId" element={<DirectivePage />} />
               <Route path="/statistika" element={<StatsPage />} />
+              <Route path="/arxiv/statistika" element={<ArchiveStatsPage />} />
               <Route path="/kompaniya/:name" element={<CompanyPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

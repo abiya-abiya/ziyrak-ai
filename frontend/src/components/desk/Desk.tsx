@@ -131,6 +131,8 @@ export interface DeskProps {
   busy?: Set<string>;
   /** what the string colours mean on this board; the review desk's legend when unset */
   legend?: LegendRow[];
+  /** fewer tools: no notes, no ring/tree switch, no minimap (the radar's links map) */
+  simple?: boolean;
   children?: ReactNode;
 }
 
@@ -646,9 +648,11 @@ function DeskInner(props: DeskProps) {
               <button type="button" onClick={reset} className="desk-tool">
                 <RotateCcw className="size-4" aria-hidden /> Asl holga
               </button>
-              <button type="button" onClick={addNote} className="desk-tool">
-                <StickyNote className="size-4" aria-hidden /> Izoh
-              </button>
+              {!props.simple && (
+                <button type="button" onClick={addNote} className="desk-tool">
+                  <StickyNote className="size-4" aria-hidden /> Izoh
+                </button>
+              )}
               <div className="flex items-center gap-1 rounded-full bg-night/80 p-1 ring-1 ring-white/15 backdrop-blur" role="group" aria-label="Filtr">
                 {filters.map(([key, label, dot]) => (
                   <button
@@ -674,6 +678,7 @@ function DeskInner(props: DeskProps) {
             </div>
             {/* full size and the legend live apart from the tools, so nothing ever covers them */}
             <div className="pointer-events-auto relative ml-auto flex items-center gap-2">
+              {!props.simple && (
               <div className="flex items-center gap-1 rounded-full bg-night/80 p-1 ring-1 ring-white/15 backdrop-blur" role="group" aria-label="Körinish">
                 {(
                   [
@@ -717,6 +722,7 @@ function DeskInner(props: DeskProps) {
                   </button>
                 )}
               </div>
+              )}
               <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="desk-tool">
                 <CircleHelp className="size-4" aria-hidden /> Belgilar
               </button>
@@ -727,7 +733,7 @@ function DeskInner(props: DeskProps) {
                 title={focusMode ? "Kiçraytiriş (Esc)" : "Butun ekran (F)"}
               >
                 {focusMode ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
-                {focusMode ? "Kiçraytiriş" : "Iş stoli"}
+                {focusMode ? "Kiçraytiriş" : props.simple ? "Butun ekran" : "Iş stoli"}
               </button>
               {help && <HelpCard legend={props.legend} />}
             </div>
@@ -748,6 +754,7 @@ function DeskInner(props: DeskProps) {
               flow.fitView({ ...fitOptions, nodes: cards });
             }}
           />
+          {!props.simple && (
           <MiniMap
             pannable
             zoomable
@@ -774,6 +781,7 @@ function DeskInner(props: DeskProps) {
             maskStrokeColor="#ffd86b"
             maskStrokeWidth={3}
           />
+          )}
         </ReactFlow>
         <WheelHint show={wheelHint} />
         {props.children}

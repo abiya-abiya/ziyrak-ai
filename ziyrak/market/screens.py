@@ -36,6 +36,9 @@ WH_WINDOW, WH_BASE, WH_RATIO, WH_SELL_THROUGH, WH_MIN_RISE = 10, 30, 0.7, 0.9, 0
 DOM_SHARE, DOM_WINDOW, DOM_MIN_RISE, DOM_BASE = 0.5, 10, 0.10, 30
 # pass_through
 PT_WINDOW, PT_LAG, PT_DROP, PT_RETAIL_MOVE = 14, 7, -0.05, -0.01
+# trading days of history before the first screen (parallel price) and every screen can fire
+FIRST_SCREEN_DAYS = PAR_WINDOW + 3
+ALL_SCREENS_DAYS = max(RIG_WINDOW + RIG_BASE, WH_WINDOW + WH_BASE, DOM_WINDOW + DOM_BASE) + 1
 GROUP_BOOST = 1.15
 
 

@@ -10,7 +10,7 @@ import { compact, full } from "../components/charts/scale";
 import { TimeChart } from "../components/charts/TimeChart";
 import { Desk } from "../components/desk/Desk";
 import { RADAR_LEGEND, sellerGraph } from "../components/desk/radarGraphs";
-import { PageHero } from "../components/PageHero";
+import { RadarHeader } from "../components/radar/RadarHeader";
 import { signalBands } from "../components/radar/MarketCharts";
 import { ErrorNote, Spinner } from "../components/ui";
 import { api } from "../lib/api";
@@ -60,17 +60,7 @@ export function SellerPage() {
 
   return (
     <>
-      <PageHero
-        motif="constellation"
-        scene="tower"
-        kicker={
-          <Link to="/radar" className="hover:text-white">
-            Bozor radari · Sotuvçi
-          </Link>
-        }
-        title={s?.name ?? "Sotuvçi"}
-        lead={lead}
-      />
+      <RadarHeader back={{ to: "/radar", label: "Bozor radari" }} title={s?.name ?? "Sotuvçi"} lead={lead} />
       <ErrorNote error={seller.error} />
       {seller.isLoading && (
         <div className="grid place-items-center py-24">
@@ -113,8 +103,9 @@ export function SellerPage() {
         </div>
       )}
 
-      {desk && (
+      {desk && (signals.length > 0 || (seller.data?.affiliates.length ?? 0) > 0) && (
         <Desk
+          simple
           tone="gold"
           storageKey={`ziyrak.desk.seller.${id}`}
           rootId="seller"

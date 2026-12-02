@@ -143,6 +143,11 @@ class OverviewView(APIView):
                 },
                 "markets": rows,
                 "groups": catalog.groups(),
+                "history": {
+                    "days": m.LotObs.objects.filter(simulated=False).values("day").distinct().count(),
+                    "first_screen_days": screens.FIRST_SCREEN_DAYS,
+                    "all_screens_days": screens.ALL_SCREENS_DAYS,
+                },
             }
         )
 

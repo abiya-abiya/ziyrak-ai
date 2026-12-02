@@ -27,20 +27,31 @@ export function SignalList({
   onSelect,
   onDecide,
   busyId,
+  need,
+  have,
 }: {
   signals: RadarSignal[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   onDecide: (id: number, decision: Decision) => void;
   busyId: number | null;
+  /** trading days the first screen needs, and how many this market has */
+  need?: number;
+  have?: number;
 }) {
-  if (!signals.length)
+  if (!signals.length) {
+    const collecting = need !== undefined && have !== undefined && have < need;
     return (
       <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet px-6 py-10 text-center">
-        <p className="text-[15px] font-semibold text-ink">Bu bozorda signal yöq</p>
-        <p className="mt-1 text-[13.5px] text-ink-soft">Ekranlar narx, hajm va çakana narxda til biriktiriş belgisini topmadi.</p>
+        <p className="text-[15px] font-semibold text-ink">{collecting ? "Hali tekşirib bölmaydi" : "Bu bozorda signal yöq"}</p>
+        <p className="mt-1 text-[13.5px] text-ink-soft">
+          {collecting
+            ? `Til biriktirişni körish uçun kamida ${need} savdo kuni kerak, hozir ${have} kun bor. Radar har kuni yiğib boradi.`
+            : "Ekranlar narx, hajm va çakana narxda til biriktiriş belgisini topmadi."}
+        </p>
       </div>
     );
+  }
   const pending = signals.filter((s) => s.decision === "pending").length;
   return (
     <section aria-label="Signallar" className="rounded-[var(--radius-panel)] border border-rule bg-sheet">
