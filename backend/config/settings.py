@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "core",
+    "radar",
 ]
 
 MIDDLEWARE = [
@@ -95,3 +96,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Offer and contract analysis against Uzbek law, for the Fair Tech system.",
     "VERSION": "0.1.0",
 }
+
+# Market radar: raw snapshots and caches; the live simulation endpoint only when RADAR_DEMO=1
+RADAR_DATA = ROOT_DIR / "data" / "radar"
+RADAR_DEMO = os.environ.get("RADAR_DEMO", "0") == "1"
