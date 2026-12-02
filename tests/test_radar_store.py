@@ -41,6 +41,29 @@ def test_ingest_lots_normalizes_kg_to_tonna():
     assert lot.offered == pytest.approx(2.0)
 
 
+def test_ingest_lots_puts_litre_and_kilogram_fuel_on_one_scale():
+    from radar import models as m
+    from radar.store import ingest_lots
+
+    gas = "Бензин автомобильный АИ-92-К2-Л"
+    ingest_lots([
+        _lot("1", product=gas, unit="литр", volume=100, price=1_300_000.0),
+        _lot("2", product=gas, unit="килограмм", volume=100, price=1_700_000.0),
+    ])
+    by_id = {o.lot_id: o for o in m.LotObs.objects.all()}
+    # 13 000 som a litre is about 17.4 mln a tonne; 17 000 som a kg is 17 mln a tonne
+    assert by_id["1"].unit_price == pytest.approx(13_000 / 0.745 * 1000)
+    assert by_id["2"].unit_price == pytest.approx(17_000_000.0)
+
+
+def test_ingest_lots_skips_a_unit_the_market_cannot_use():
+    from radar import models as m
+    from radar.store import ingest_lots
+
+    assert ingest_lots([_lot("1", unit="тонна"), _lot("2", unit="штука")]) == 1
+    assert list(m.LotObs.objects.values_list("lot_id", flat=True)) == ["1"]
+
+
 def test_ingest_lots_is_idempotent():
     from radar import models as m
     from radar.store import ingest_lots

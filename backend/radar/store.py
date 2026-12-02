@@ -45,13 +45,13 @@ def seller_for(name: str, synthetic: bool = False, simulated: bool = False, cach
     return obj
 
 
-def _normalized(market: m.Market, unit: str, qty: float) -> float:
-    """Quantity in the market's unit; an automatic market adopts the first unit it sees."""
-    name, value = catalog.normalize_unit(unit, qty)
+def _normalized(market: m.Market, product: str, unit: str, qty: float) -> float | None:
+    """Quantity in the market's unit; an automatic market adopts the first unit it sees.
+    None when the unit cannot be converted to the market's (pieces in a tonnes market)."""
     if not market.unit:
-        market.unit = name
+        market.unit = catalog.normalize_unit(unit, qty)[0]
         market.save(update_fields=["unit"])
-    return value
+    return catalog.convert(unit, qty, market.unit, catalog.classify(product).kg_per_litr)
 
 
 @transaction.atomic
@@ -67,7 +67,10 @@ def ingest_lots(lots: Iterable[Lot], simulated: bool = False) -> int:
     fresh: dict[tuple, m.LotObs] = {}
     for lot in lots:
         market = market_for(lot.product, markets)
-        per_contract = _normalized(market, lot.unit, lot.volume) or 1.0
+        per_contract = _normalized(market, lot.product, lot.unit, lot.volume)
+        if per_contract is None:
+            continue  # a price per piece is not a price per tonne
+        per_contract = per_contract or 1.0
         seen = _aware(lot.observed_at)
         values = {
             "market": market,
@@ -118,7 +121,9 @@ def ingest_deals(deals: Iterable[Deal], simulated: bool = False) -> int:
         if row_key in known:
             continue
         market = market_for(deal.product, markets)
-        qty = _normalized(market, deal.unit, deal.qty) or deal.qty
+        qty = _normalized(market, deal.product, deal.unit, deal.qty)
+        if qty is None:
+            continue
         batch.append(
             m.DealRow(
                 market=market,

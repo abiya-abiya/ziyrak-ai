@@ -66,3 +66,17 @@ def test_normalize_unit_kg_to_tonna():
     assert catalog.normalize_unit("тонна", 5) == ("tonna", 5)
     assert catalog.normalize_unit("декалитр", 2) == ("litr", 20)
     assert catalog.normalize_unit("штука", 3) == ("dona", 3)
+
+
+def test_to_market_unit_converts_litres_of_fuel_by_density():
+    gas = catalog.classify("Бензин автомобильный АИ-92-К2-Л")
+    assert gas.unit == "tonna" and gas.kg_per_litr == pytest.approx(0.745)
+    assert catalog.to_market_unit(gas, "литр", 1000) == pytest.approx(0.745)
+    assert catalog.to_market_unit(gas, "килограмм", 1000) == pytest.approx(1.0)
+
+
+def test_to_market_unit_refuses_units_it_cannot_convert():
+    gas = catalog.classify("Бензин автомобильный АИ-92-К2-Л")
+    assert catalog.to_market_unit(gas, "штука", 5) is None
+    flour = catalog.classify("Мука пшеничная 1 сорт")
+    assert catalog.to_market_unit(flour, "литр", 5) is None

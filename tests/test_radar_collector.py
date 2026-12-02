@@ -71,6 +71,38 @@ def test_collect_once_records_error_and_keeps_data():
     assert status.last_error_at == NOW and status.last_ok_at == NOW
 
 
+def test_one_failing_page_still_counts_as_a_live_collection():
+    from datetime import timedelta
+
+    from radar import models as m
+    from radar.collector import collect_once
+
+    pages = _pages()
+    later = NOW + timedelta(minutes=10)
+
+    def deals_down(url):
+        if "List" in url:
+            raise httpx.HTTPStatusError("500", request=httpx.Request("GET", url), response=httpx.Response(500))
+        return pages(url)
+
+    res = collect_once(deals_down, later)
+    assert res["ok"] is False and res["lots"] > 0 and "deals" in res["error"]
+    status = m.CollectorStatus.get()
+    assert status.last_ok_at == later and status.last_error_at == later
+
+
+def test_replay_archive_rebuilds_real_rows_from_raw_pages():
+    from radar import models as m
+    from radar.collector import collect_once, replay_archive
+
+    collect_once(_pages(), NOW)
+    m.LotObs.objects.update(unit_price=1.0)  # rows stored by an older parser
+    res = replay_archive()
+    assert res == {"snapshots": 2, "lots": 6, "deals": 6}
+    assert m.LotObs.objects.count() == 6 and not m.LotObs.objects.filter(unit_price=1.0).exists()
+    assert m.Snapshot.objects.count() == 2
+
+
 def test_collect_once_reports_layout_change():
     from radar.collector import collect_once
 

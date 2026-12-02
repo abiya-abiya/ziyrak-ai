@@ -20,8 +20,18 @@ class Command(BaseCommand):
         parser.add_argument("--loop", action="store_true", help="keep running; collect only in trading hours")
         parser.add_argument("--interval", type=int, default=MIN_INTERVAL, help="seconds between passes (>= 300)")
         parser.add_argument("--scan", action="store_true", help="rescan the markets after each pass with new rows")
+        parser.add_argument("--replay", action="store_true", help="rebuild real rows from the archived raw pages, then exit")
 
-    def handle(self, *args, loop: bool, interval: int, scan: bool, **opts):
+    def handle(self, *args, loop: bool, interval: int, scan: bool, replay: bool, **opts):
+        if replay:
+            from radar.collector import replay_archive
+
+            self.stdout.write(str(replay_archive()))
+            if scan:
+                from radar.scan import scan_all
+
+                self.stdout.write(str(scan_all()))
+            return
         interval = max(MIN_INTERVAL, interval)
         if not loop:
             self._pass(scan)

@@ -42,8 +42,11 @@ export function LivePill({ live }: { live: RadarLive | undefined }) {
   if (!live) return null;
   const ok = live.last_ok_at ? Date.now() - new Date(live.last_ok_at).getTime() < FRESH_MS : false;
   const failing = !!live.last_error && (!live.last_ok_at || (live.last_error_at ?? "") > live.last_ok_at);
+  // the last run read one page and not the other (UZEX answers each page on its own)
+  const partial = !!live.last_error && live.last_error_at === live.last_ok_at;
+  const page = live.last_error.startsWith("deals") ? "bitimlar" : live.last_error.startsWith("lots") ? "lotlar" : "bir";
   const text = ok
-    ? `Jonli: soat ${hhmm(live.last_ok_at!)}`
+    ? `Jonli: soat ${hhmm(live.last_ok_at!)}${partial ? ` · ${page} sahifasi: ${errorHint(live.last_error)}` : ""}`
     : failing
       ? `Birjadan yiğiş töxtagan: ${errorHint(live.last_error)}${live.last_error_at ? `, soat ${hhmm(live.last_error_at)}` : ""}`
       : live.last_ok_at
@@ -55,7 +58,7 @@ export function LivePill({ live }: { live: RadarLive | undefined }) {
         "inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-medium ring-1",
         ok ? "bg-turquoise/15 text-[#7fe3da] ring-turquoise/40" : "bg-saffron/10 text-saffron ring-saffron/35",
       )}
-      title={failing ? live.last_error : undefined}
+      title={failing || partial ? live.last_error : undefined}
     >
       <span className="relative grid size-2 place-items-center" aria-hidden>
         {ok && <span className="absolute inline-flex size-full animate-ping rounded-full bg-glow-turquoise opacity-70" />}

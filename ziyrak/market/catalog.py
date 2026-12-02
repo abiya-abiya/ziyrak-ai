@@ -51,6 +51,7 @@ class MarketDef:
     fx_beta: float
     group: str
     auto: bool = False
+    kg_per_litr: float | None = None  # density, for a liquid that UZEX sells by the litre and by weight
 
 
 @lru_cache(maxsize=1)
@@ -58,7 +59,7 @@ def _data() -> tuple[dict[str, str], list[tuple[MarketDef, list[re.Pattern]]]]:
     raw = yaml.safe_load(GOODS.read_text(encoding="utf-8"))
     markets = [
         (
-            MarketDef(m["code"], m["title"], m["unit"], float(m["fx_beta"]), m["group"]),
+            MarketDef(m["code"], m["title"], m["unit"], float(m["fx_beta"]), m["group"], kg_per_litr=m.get("kg_per_litr")),
             [re.compile(p, re.I) for p in m["patterns"]],
         )
         for m in raw["markets"]
@@ -104,3 +105,20 @@ def normalize_unit(unit: str, qty: float) -> tuple[str, float]:
     key = unit.strip().lower().rstrip(".")
     name, factor = _UNITS.get(key, (key, 1.0))
     return name, qty * factor
+
+
+def convert(unit: str, qty: float, target: str, kg_per_litr: float | None = None) -> float | None:
+    """qty of `unit` in the `target` unit; litres and tonnes convert through the density.
+    None when the units cannot be compared (pieces against tonnes): such a row must not enter the market."""
+    name, value = normalize_unit(unit, qty)
+    if name == target:
+        return value
+    if kg_per_litr and (name, target) == ("litr", "tonna"):
+        return value * kg_per_litr / 1000
+    if kg_per_litr and (name, target) == ("tonna", "litr"):
+        return value * 1000 / kg_per_litr
+    return None
+
+
+def to_market_unit(market: MarketDef, unit: str, qty: float) -> float | None:
+    return convert(unit, qty, market.unit, market.kg_per_litr)

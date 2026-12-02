@@ -2,6 +2,7 @@
 # so specific patterns come before general ones. Patterns are Python regexes, matched
 # case-insensitively against the product name. Titles use the 2026 Uzbek alphabet.
 # fx_beta: how strongly the price follows the USD rate (0.6 import-heavy, 0.2 domestic, 0.3 default).
+# kg_per_litr: density of a liquid that is sold both by the litre and by weight (typical values).
 groups:
   energy: Yoqilği va energetika
   build: Qurilish materiallari
@@ -14,14 +15,14 @@ groups:
 
 markets:
   # energy
-  - {code: lpg, title: Suyultirilgan gaz (propan-butan), unit: tonna, fx_beta: 0.6, group: energy, patterns: ['сжиженн\w* газ', 'пропан', 'бутан', 'suyultirilgan gaz', '\bсуг\b']}
-  - {code: gasoline_95, title: Benzin AI-95, unit: tonna, fx_beta: 0.5, group: energy, patterns: ['аи-?\s?95', 'ai-?\s?95']}
-  - {code: gasoline_92, title: Benzin AI-92, unit: tonna, fx_beta: 0.5, group: energy, patterns: ['аи-?\s?9[12]', 'ai-?\s?9[12]']}
-  - {code: gasoline_80, title: Benzin AI-80, unit: tonna, fx_beta: 0.5, group: energy, patterns: ['аи-?\s?80', 'ai-?\s?80', 'бензин']}
-  - {code: diesel, title: Dizel yoqilğisi, unit: tonna, fx_beta: 0.5, group: energy, patterns: ['дизел', 'дизтоплив', '\bдт\b', 'dizel']}
-  - {code: jet_fuel, title: Aviakerosin, unit: tonna, fx_beta: 0.6, group: energy, patterns: ['керосин', 'kerosin']}
-  - {code: fuel_oil, title: Mazut, unit: tonna, fx_beta: 0.4, group: energy, patterns: ['мазут', 'mazut']}
-  - {code: motor_oil, title: Motor moyi, unit: tonna, fx_beta: 0.5, group: energy, patterns: ['масло моторн', 'масло индустриал', 'motor moy']}
+  - {code: lpg, title: Suyultirilgan gaz (propan-butan), unit: tonna, fx_beta: 0.6, kg_per_litr: 0.54, group: energy, patterns: ['сжиженн\w* газ', 'пропан', 'бутан', 'suyultirilgan gaz', '\bсуг\b']}
+  - {code: gasoline_95, title: Benzin AI-95, unit: tonna, fx_beta: 0.5, kg_per_litr: 0.75, group: energy, patterns: ['аи-?\s?95', 'ai-?\s?95']}
+  - {code: gasoline_92, title: Benzin AI-92, unit: tonna, fx_beta: 0.5, kg_per_litr: 0.745, group: energy, patterns: ['аи-?\s?9[12]', 'ai-?\s?9[12]']}
+  - {code: gasoline_80, title: Benzin AI-80, unit: tonna, fx_beta: 0.5, kg_per_litr: 0.73, group: energy, patterns: ['аи-?\s?80', 'ai-?\s?80', 'бензин']}
+  - {code: diesel, title: Dizel yoqilğisi, unit: tonna, fx_beta: 0.5, kg_per_litr: 0.84, group: energy, patterns: ['дизел', 'дизтоплив', '\bдт\b', 'dizel']}
+  - {code: jet_fuel, title: Aviakerosin, unit: tonna, fx_beta: 0.6, kg_per_litr: 0.8, group: energy, patterns: ['керосин', 'kerosin']}
+  - {code: fuel_oil, title: Mazut, unit: tonna, fx_beta: 0.4, kg_per_litr: 0.95, group: energy, patterns: ['мазут', 'mazut']}
+  - {code: motor_oil, title: Motor moyi, unit: tonna, fx_beta: 0.5, kg_per_litr: 0.89, group: energy, patterns: ['масло моторн', 'масло индустриал', 'motor moy']}
   - {code: bitumen, title: Bitum, unit: tonna, fx_beta: 0.4, group: energy, patterns: ['битум', 'bitum']}
   - {code: coal, title: Kömir, unit: tonna, fx_beta: 0.2, group: energy, patterns: ['уголь', 'kömir', "ko'mir"]}
   # construction
@@ -45,10 +46,10 @@ markets:
   - {code: flour_1, title: Buğdoy uni (1-nav), unit: tonna, fx_beta: 0.3, group: food, patterns: ['мука.*1\s*сорт', 'мука.*перв', 'un.*1-nav']}
   - {code: flour_other, title: Un (boşqa navlar), unit: tonna, fx_beta: 0.3, group: food, patterns: ['мука', '\bun\b']}
   - {code: sugar, title: Şakar, unit: tonna, fx_beta: 0.6, group: food, patterns: ['сахар', 'şakar', 'shakar']}
-  - {code: sunflower_oil, title: Kungaboqar yoği, unit: tonna, fx_beta: 0.6, group: food, patterns: ['подсолнечн', 'kungaboqar']}
-  - {code: cottonseed_oil, title: Paxta yoği, unit: tonna, fx_beta: 0.3, group: food, patterns: ['масло хлопков', 'хлопковое масло', 'paxta yoği']}
+  - {code: sunflower_oil, title: Kungaboqar yoği, unit: tonna, fx_beta: 0.6, kg_per_litr: 0.92, group: food, patterns: ['подсолнечн', 'kungaboqar']}
+  - {code: cottonseed_oil, title: Paxta yoği, unit: tonna, fx_beta: 0.3, kg_per_litr: 0.92, group: food, patterns: ['масло хлопков', 'хлопковое масло', 'paxta yoği']}
   - {code: rice, title: Guruç, unit: tonna, fx_beta: 0.3, group: food, patterns: ['\bрис\b', 'guruç', 'guruch']}
-  - {code: ethanol, title: Etil spirti, unit: litr, fx_beta: 0.2, group: food, patterns: ['спирт', 'spirt']}
+  - {code: ethanol, title: Etil spirti, unit: litr, fx_beta: 0.2, kg_per_litr: 0.789, group: food, patterns: ['спирт', 'spirt']}
   # agriculture
   - {code: wheat, title: Buğdoy, unit: tonna, fx_beta: 0.3, group: agro, patterns: ['пшениц', 'buğdoy', "bug'doy"]}
   - {code: barley, title: Arpa, unit: tonna, fx_beta: 0.3, group: agro, patterns: ['ячмен', 'arpa']}

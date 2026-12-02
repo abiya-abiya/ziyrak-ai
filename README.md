@@ -113,6 +113,7 @@ cd backend
 python manage.py radar_seed --synthetic        # a synthetic world: 24 markets, 120 trading days, planted cases
 python manage.py radar_collect --loop --scan   # live collection from UZEX in trading hours, then a scan
 python manage.py radar_scan                    # run the screens again over stored data
+python manage.py radar_collect --replay --scan # rebuild real rows from the archived raw pages (after a parser fix)
 python manage.py radar_import_retail FILE.csv  # retail rows: at,mxik,seller_tin,seller_name,region,price,qty
 ```
 
@@ -126,6 +127,7 @@ Set `RADAR_DEMO=1` to enable the "Simulyatsiya" button (`POST /api/radar/simulat
 
 - History starts when collection starts: UZEX publishes only live lots, and the weekly price digests have no year. A real back-test needs dated history the Committee can supply.
 - Deals do not name the seller, so volume-based screens work at market level.
+- Prices are compared per market unit. Fuel and vegetable oil sold by the litre are converted to tonnes with a typical density (`kg_per_litr` in `goods.yaml`); a lot in a unit that cannot be converted (pipe by the metre in a tonnes market, glass by the piece) is left out rather than mixed in.
 - A parallel rise can have lawful causes. The exchange-rate effect is removed; import costs, taxes and regulated prices are not, so a signal is a reason to look, not proof.
 - Retail data in the demo is synthetic; real fiscal data needs an agreement with the Tax Committee.
 
