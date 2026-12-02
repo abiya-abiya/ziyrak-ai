@@ -100,7 +100,7 @@ function Nav() {
           </a>
         </nav>
         <Link
-          to="/hujjatlar"
+          to="/radar"
           className="btn-shine ml-auto inline-flex h-10 items-center rounded-full bg-white px-5 text-[14.5px] font-semibold text-night transition-transform hover:scale-[1.03]"
         >
           Demoni oçiş
@@ -170,7 +170,7 @@ function Hero() {
             className="mt-9 flex flex-wrap items-center gap-3"
           >
             <Link
-              to="/hujjatlar"
+              to="/radar"
               className="btn-shine inline-flex h-12 items-center rounded-full bg-gradient-to-r from-saffron to-saffron-deep px-7 text-[15.5px] font-semibold text-night shadow-[0_12px_40px_-10px_rgb(255_216_107/0.7)] transition-transform hover:scale-[1.03]"
             >
               Demoni oçiş
@@ -689,7 +689,7 @@ function Cta() {
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link
-              to="/hujjatlar"
+              to="/radar"
               className="btn-shine inline-flex h-12 items-center rounded-full bg-gradient-to-r from-saffron to-saffron-deep px-7 text-[15.5px] font-semibold text-night shadow-[0_12px_40px_-10px_rgb(255_216_107/0.7)] transition-transform hover:scale-[1.03]"
             >
               Demoni oçiş
