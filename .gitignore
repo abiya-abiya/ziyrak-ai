@@ -13,3 +13,6 @@ frontend/dist/
 .pytest_cache/
 data/uploads/
 data/static/
+
+# Market radar: raw snapshots, caches, generated data
+data/radar/
